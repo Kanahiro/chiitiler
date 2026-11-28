@@ -626,6 +626,12 @@ packages:
     cpu: [x64]
     os: [darwin]
 
+  '@ml2drender/node-linux-arm64-gnu@0.5.0':
+    resolution: {integrity: sha512-cZOw5xYWb4aGC/k9OetIf6lTYdL91xBZHXO8h2zoWWKv7y+fvAOwGfDzdwRLZxsOfZkhguGECn5BSQy2efph+w==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
   '@ml2drender/node-linux-x64-gnu@0.5.0':
     resolution: {integrity: sha512-7D+6cdn54u3zZE6UuRRqWulFiRZiOSJVTJfy1GydZ2SErSu2Nkmm1FsW8qclu8hM3g9UT/As24h+iGPpELrFTA==}
     cpu: [x64]
@@ -2092,6 +2098,9 @@ snapshots:
   '@ml2drender/node-darwin-x64@0.5.0':
     optional: true
 
+  '@ml2drender/node-linux-arm64-gnu@0.5.0':
+    optional: true
+
   '@ml2drender/node-linux-x64-gnu@0.5.0':
     optional: true
 
@@ -2104,6 +2113,7 @@ snapshots:
     optionalDependencies:
       '@ml2drender/node-darwin-arm64': 0.5.0
       '@ml2drender/node-darwin-x64': 0.5.0
+      '@ml2drender/node-linux-arm64-gnu': 0.5.0
       '@ml2drender/node-linux-x64-gnu': 0.5.0
       '@ml2drender/node-win32-x64': 0.5.0
 
