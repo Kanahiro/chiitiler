@@ -62,7 +62,7 @@
         "vitest": "^5.1.0"
     },
     "dependencies": {
-        "@ml2drender/node": "^0.4.3",
+        "@ml2drender/node": "^0.5.0",
         "@napi-rs/image": "^1.16.0",
         "lru-cache": "^11.5.3",
         "pmtiles": "^4.5.0"

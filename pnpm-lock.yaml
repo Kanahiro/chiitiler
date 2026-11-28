@@ -167,8 +167,8 @@ importers:
   .:
     dependencies:
       '@ml2drender/node':
-        specifier: ^0.4.3
-        version: 0.4.3(@maplibre/maplibre-gl-style-spec@26.7.0)
+        specifier: ^0.5.0
+        version: 0.5.0(@maplibre/maplibre-gl-style-spec@26.7.0)
       '@napi-rs/image':
         specifier: ^1.16.0
         version: 1.16.0
@@ -616,35 +616,29 @@ packages:
   '@minimistjs/subarg@1.0.0':
     resolution: {integrity: sha512-Q/ONBiM2zNeYUy0mVSO44mWWKYM3UHuEK43PKIOzJCbvUnPoMH1K+gk3cf1kgnCVJFlWmddahQQCmrmBGlk9jQ==}
 
-  '@ml2drender/node-darwin-arm64@0.4.3':
-    resolution: {integrity: sha512-RxkuU/HEaf/HucpYu7sIt78XMS8dALyiOO0bsWWE/uyXH9xQzoy3i8pR6Bv75hoNuvmCvqNFW4SHGEj+GU7pjw==}
+  '@ml2drender/node-darwin-arm64@0.5.0':
+    resolution: {integrity: sha512-4MTeYmbv4MOKCzQtdF+bcM4xKZbxSc10g5Mkjg/bdwGmMWsp3gMukhD7ixCLYsZ17sJLv1Nwh6q0TBLzzY2b9g==}
     cpu: [arm64]
     os: [darwin]
 
-  '@ml2drender/node-darwin-x64@0.4.3':
-    resolution: {integrity: sha512-/AiN3R8tGZyWngkjhBF5Ibdna/yNSBZN+nXvgFyLSl3QVELiFRtxVW280hBCMuz7Ls839tUe4fIGfsdPWokVbg==}
+  '@ml2drender/node-darwin-x64@0.5.0':
+    resolution: {integrity: sha512-tghqXWvUxWh+RkHtoduJY1Lp3KHOBP2PAVxXDzqASsWA9d2wk52z3DtFhPFg40iVVZXGPpTU680FXSxROsIqdA==}
     cpu: [x64]
     os: [darwin]
 
-  '@ml2drender/node-linux-arm64-gnu@0.4.3':
-    resolution: {integrity: sha512-FjQVSbP3mjqZ0DOORRukwq4y7kUQ6De2ru4jkRa0i5EvtlB+aEnZSoTs89U7HfK2kC1QkFnGN5cETbh6IwP2FQ==}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-
-  '@ml2drender/node-linux-x64-gnu@0.4.3':
-    resolution: {integrity: sha512-p/4YKAMS7Kst7xv/xtSlL1qEoA5P9v9yymB96gPgN9lH+qm7Fl/9VW+O68vLGuHCcKmqqe+0ndfX1ssuFL1eFQ==}
+  '@ml2drender/node-linux-x64-gnu@0.5.0':
+    resolution: {integrity: sha512-7D+6cdn54u3zZE6UuRRqWulFiRZiOSJVTJfy1GydZ2SErSu2Nkmm1FsW8qclu8hM3g9UT/As24h+iGPpELrFTA==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@ml2drender/node-win32-x64@0.4.3':
-    resolution: {integrity: sha512-YxtTt8bCn0QGyFvQ25jvwA/mdyHNwg29BJUv8MA3nw9QpMyHCsQu0G2Upjhu3IVS8l02jOSzPtrayTt9hg1R2g==}
+  '@ml2drender/node-win32-x64@0.5.0':
+    resolution: {integrity: sha512-jL671oVyWfEIsUoEX0d+9tEccfc82NI5VlAchfeuxDpreiqTre4CqUBuuFtTCYa7ttOmYu/EeEq6rYDySmZ0cg==}
     cpu: [x64]
     os: [win32]
 
-  '@ml2drender/node@0.4.3':
-    resolution: {integrity: sha512-ZPJ5ni4QvKD3dWWCSWI90T2eaL+0oVzOuqzgQdOzTc4U8GtFqWz/aLTsKomPfeiOPkMCQCbyQU3acBQwxEy3rw==}
+  '@ml2drender/node@0.5.0':
+    resolution: {integrity: sha512-6v1xzgtxfW4qVz8jXwgL2z6Be2WWTggKN0yMnHpWXGnJ94js9sOVxqUEJ0fA5PuwJZ/tOBaxjgFHeinB1R+RbA==}
     engines: {node: ^22.23.4 || ^24.22.1 || >=26.12.1}
     peerDependencies:
       '@maplibre/maplibre-gl-style-spec': ^26.4.4
@@ -2092,30 +2086,26 @@ snapshots:
     dependencies:
       minimist: 1.2.8
 
-  '@ml2drender/node-darwin-arm64@0.4.3':
+  '@ml2drender/node-darwin-arm64@0.5.0':
     optional: true
 
-  '@ml2drender/node-darwin-x64@0.4.3':
+  '@ml2drender/node-darwin-x64@0.5.0':
     optional: true
 
-  '@ml2drender/node-linux-arm64-gnu@0.4.3':
+  '@ml2drender/node-linux-x64-gnu@0.5.0':
     optional: true
 
-  '@ml2drender/node-linux-x64-gnu@0.4.3':
+  '@ml2drender/node-win32-x64@0.5.0':
     optional: true
 
-  '@ml2drender/node-win32-x64@0.4.3':
-    optional: true
-
-  '@ml2drender/node@0.4.3(@maplibre/maplibre-gl-style-spec@26.7.0)':
+  '@ml2drender/node@0.5.0(@maplibre/maplibre-gl-style-spec@26.7.0)':
     dependencies:
       '@maplibre/maplibre-gl-style-spec': 26.7.0
     optionalDependencies:
-      '@ml2drender/node-darwin-arm64': 0.4.3
-      '@ml2drender/node-darwin-x64': 0.4.3
-      '@ml2drender/node-linux-arm64-gnu': 0.4.3
-      '@ml2drender/node-linux-x64-gnu': 0.4.3
-      '@ml2drender/node-win32-x64': 0.4.3
+      '@ml2drender/node-darwin-arm64': 0.5.0
+      '@ml2drender/node-darwin-x64': 0.5.0
+      '@ml2drender/node-linux-x64-gnu': 0.5.0
+      '@ml2drender/node-win32-x64': 0.5.0
 
   '@napi-rs/image-android-arm64@1.16.0':
     optional: true
