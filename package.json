@@ -43,23 +43,23 @@
         "url": "git+https://github.com/Kanahiro/chiitiler.git"
     },
     "devDependencies": {
-        "@aws-sdk/client-s3": "^3.1168.0",
-        "@biomejs/biome": "^2.6.7",
+        "@aws-sdk/client-s3": "^3.1175.0",
+        "@biomejs/biome": "^2.6.8",
         "@google-cloud/storage": "^8.4.0",
-        "@hono/node-server": "^2.1.8",
-        "@maplibre/maplibre-gl-style-spec": "^26.7.0",
+        "@hono/node-server": "^2.1.11",
+        "@maplibre/maplibre-gl-style-spec": "^26.9.0",
         "@tsconfig/node24": "^24.0.6",
         "@types/autocannon": "^7.12.7",
         "@types/node": "^26.6.6",
-        "@vitest/coverage-v8": "^5.1.0",
+        "@vitest/coverage-v8": "^5.1.1",
         "autocannon": "^9.0.0",
         "esbuild": "^0.28.2",
-        "hono": "^4.13.18",
+        "hono": "^4.13.19",
         "image-size": "^2.1.0",
         "tsx": "^4.23.15",
         "typedoc": "^0.28.20",
         "typescript": "^6.0.3",
-        "vitest": "^5.1.0"
+        "vitest": "^5.1.1"
     },
     "dependencies": {
         "@ml2drender/node": "^0.5.0",
@@ -80,5 +80,5 @@
             "optional": true
         }
     },
-    "packageManager": "pnpm@12.18.0"
+    "packageManager": "pnpm@12.22.0"
 }
