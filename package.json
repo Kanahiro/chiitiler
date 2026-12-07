@@ -45,7 +45,7 @@
     "devDependencies": {
         "@aws-sdk/client-s3": "^3.1181.0",
         "@biomejs/biome": "^2.6.9",
-        "@google-cloud/storage": "^9.0.0",
+        "@google-cloud/storage": "^8.4.0",
         "@hono/node-server": "^2.1.11",
         "@maplibre/maplibre-gl-style-spec": "^26.9.0",
         "@tsconfig/node24": "^24.0.6",
