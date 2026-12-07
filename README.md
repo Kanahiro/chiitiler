@@ -358,40 +358,16 @@ their resources (`loadResource`) through chiitiler's sources and cache.
 ## Architecture
 
 ```mermaid
-sequenceDiagram
-    participant C as Client
-    participant S as server
-    participant R as render
-    participant M as memory cache<br/>(short-lived, all sources)
-    participant B as persistent cache<br/>(file / s3 / gcs)
-    participant O as sources
-
-    C->>S: GET /tiles/z/x/y.png
-    S->>R: render request
-    loop for each style / pbf / sprite / glyphs
-        R->>M: get
-        alt hit
-            M-->>R: data
-        else miss
-            alt http(s) source
-                R->>B: get
-                alt hit
-                    B-->>R: data
-                else miss
-                    R->>O: fetch
-                    O-->>R: data
-                    R->>B: set
-                end
-            else file / s3 / gs / mbtiles / pmtiles
-                R->>O: read directly
-                O-->>R: data
-            end
-            R->>M: set
-        end
-    end
-    R-->>S: png / webp / jpg
-    S-->>C: image (rendered images are not cached)
+flowchart LR
+    C[Client] -->|"GET /tiles/z/x/y.png"| S[server]
+    S --> R["renderer<br/>(one per style)"]
+    R -->|"style / tiles / glyphs / sprites"| F["front cache<br/>(in-process, every source)"]
+    F -->|"miss: http(s)"| M["cache method<br/>(none / file / s3 / gcs)"]
+    M -->|miss| H[("http(s)")]
+    F -->|"miss: others"| L[("file / s3 / gs /<br/>mbtiles / pmtiles")]
 ```
+
+Rendered images are not cached: see [Cache](#cache).
 
 ## Credits
 
