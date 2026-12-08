@@ -313,7 +313,15 @@ describe('errors', () => {
             cache: none,
             skipFailedResources: true,
             protocols: {
-                ok: read,
+                ok: async (url) =>
+                    url === 'ok://tilejson'
+                        ? new TextEncoder().encode(
+                              JSON.stringify({
+                                  tiles: ['bad://{z}/{x}/{y}.pbf'],
+                                  maxzoom: 6,
+                              }),
+                          )
+                        : read(url),
                 bad: async (url) => {
                     if (fail) throw new Error('upstream error 503');
                     return read(url);
@@ -333,9 +341,27 @@ describe('errors', () => {
             }) as StyleSpecification['layers'];
             return chiitiler.renderTile({ stylejson: style, ...tile });
         };
-        // nothing loaded: an outage, not a map with holes
-        await expect(render('bad')).rejects.toThrow('every resource failed');
+        // nothing to draw: an outage, not a map with holes
+        await expect(render('bad')).rejects.toThrow('nothing to draw');
         expect((await render('ok', 'bad')).partial).toBe(true);
+        // a TileJSON is no data: its tiles failing leave nothing to draw
+        const tileJson = circles('');
+        tileJson.sources = {
+            dir: { type: 'vector', url: 'ok://tilejson' },
+        };
+        await expect(
+            chiitiler.renderTile({ stylejson: tileJson, ...tile }),
+        ).rejects.toThrow('nothing to draw');
+        // inline GeoJSON is always there to draw
+        const inline = circles('bad://{z}/{x}/{y}.pbf');
+        inline.sources.inline = {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] },
+        };
+        expect(
+            (await chiitiler.renderTile({ stylejson: inline, ...tile }))
+                .partial,
+        ).toBe(true);
         fail = false;
         expect((await render('ok', 'bad')).partial).toBe(false);
     });

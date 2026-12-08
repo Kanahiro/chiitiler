@@ -27,7 +27,8 @@ type ChiitilerOptions = {
     /**
      * Render when a source, sprite or glyph range fails to load (an upstream 5xx, a timeout…),
      * leaving it out as if missing, instead of failing the render. Such images are `partial`.
-     * A render still fails when no resource loaded at all. Default: false.
+     * A render still fails when there is nothing to draw: no source loaded anything (glyphs and
+     * sprites don't count) and none is inline (a GeoJSON object). Default: false.
      */
     skipFailedResources?: boolean;
 };

@@ -149,7 +149,8 @@ export interface InitOptions {
     /**
      * Render when a resource fails to load (`loadResource` rejects), leaving it out as if missing,
      * instead of failing the render. Images drawn with it are `partial`. A render still fails when
-     * no resource loaded at all. Default: false.
+     * there is nothing to draw: no source loaded anything (glyphs and sprites don't count) and none
+     * is inline (a GeoJSON object). Default: false.
      */
     skipFailedResources?: boolean;
 }
@@ -161,8 +162,69 @@ interface Core {
     active: number;
     /** A resource failed to load and was left out: every render drawn with it may lack it. */
     partial: boolean;
-    /** Resources loaded (found or missing), with `skipFailedResources`. */
-    loaded: number;
+    /** Sources a resource of which loaded (found or missing), with `skipFailedResources`. */
+    loaded: Set<string>;
+}
+
+/** Which style source a resource URL belongs to; glyphs and sprites belong to none. */
+class SourceUrls {
+    /** A source loads nothing (inline GeoJSON): there is always something to draw. */
+    readonly inline: boolean;
+    /** GeoJSON and image URLs. */
+    private readonly exact = new Map<string, string>();
+    private readonly tileJson = new Map<string, string>();
+    private readonly templates = new Map<string, { id: string; re: RegExp }>();
+
+    constructor(sources: StyleSpecification['sources']) {
+        let inline = false;
+        for (const [id, source] of Object.entries(sources)) {
+            if (source.type === 'geojson') {
+                if (typeof source.data === 'string')
+                    this.exact.set(source.data, id);
+                else inline = true;
+                continue;
+            }
+            if ('tiles' in source)
+                for (const t of source.tiles ?? []) this.addTemplate(id, t);
+            if ('url' in source && typeof source.url === 'string')
+                (source.type === 'image' ? this.exact : this.tileJson).set(
+                    source.url,
+                    id,
+                );
+        }
+        this.inline = inline;
+    }
+
+    /** The source whose data `url` is (a tile, GeoJSON or image; not a TileJSON), if any. */
+    source(url: string): string | undefined {
+        const id = this.exact.get(url);
+        if (id !== undefined) return id;
+        for (const { id, re } of this.templates.values())
+            if (re.test(url)) return id;
+    }
+
+    /** Learn the tile URLs of a TileJSON loaded from `url`. */
+    learn(url: string, bytes: Uint8Array | null) {
+        const id = this.tileJson.get(url);
+        if (id === undefined || bytes === null) return;
+        try {
+            const { tiles } = JSON.parse(new TextDecoder().decode(bytes));
+            if (Array.isArray(tiles))
+                for (const t of tiles)
+                    if (typeof t === 'string') this.addTemplate(id, t);
+        } catch {
+            // an invalid TileJSON is the renderer's to report
+        }
+    }
+
+    private addTemplate(id: string, template: string) {
+        if (this.templates.has(template)) return;
+        // ml2drender fills {z}, {x}, {y}, {quadkey}, {bbox-epsg-3857}, {prefix} and {ratio} (empty)
+        const re = template
+            .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+            .replace(/\\\{[^}]*\\\}/g, '[^/?&#]*');
+        this.templates.set(template, { id, re: new RegExp(`^${re}$`) });
+    }
 }
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
@@ -356,6 +418,7 @@ export class MapRenderer {
         private readonly ttlMs: number,
         private readonly concurrency: number,
         private readonly skipFailedResources: boolean,
+        private readonly sources: SourceUrls,
     ) {}
 
     /** Snapshot a style object. Resource URLs are passed to `loadResource` as written. */
@@ -371,12 +434,14 @@ export class MapRenderer {
         const concurrency = options.concurrency ?? 1;
         if (!Number.isInteger(concurrency) || concurrency < 1)
             throw new RangeError('concurrency must be a positive integer');
+        const prepared = prepareStyle(style, options.transformFillExtrusion);
         return new MapRenderer(
-            prepareStyle(style, options.transformFillExtrusion),
+            prepared,
             options.loadResource,
             ttlMs,
             concurrency,
             options.skipFailedResources ?? false,
+            new SourceUrls(prepared.sources ?? {}),
         );
     }
 
@@ -439,9 +504,9 @@ export class MapRenderer {
         const core = this.acquire();
         try {
             const data = (await render(core.renderer)) as Bytes;
-            // Nothing loaded is an outage, not a map with holes: it must not answer as one.
-            if (core.partial && core.loaded === 0)
-                throw new Error('every resource failed to load');
+            // Nothing to draw is an outage, not a map with holes: it must not answer as one.
+            if (core.partial && core.loaded.size === 0 && !this.sources.inline)
+                throw new Error('no source loaded: nothing to draw');
             return { data, partial: core.partial };
         } catch (error) {
             // A failed render may leave the renderer inconsistent: later renders use a new one.
@@ -477,7 +542,9 @@ export class MapRenderer {
                         : async (url) => {
                               try {
                                   const bytes = await this.loadResource(url);
-                                  created.loaded++;
+                                  const id = this.sources.source(url);
+                                  if (id !== undefined) created.loaded.add(id);
+                                  this.sources.learn(url, bytes);
                                   return bytes;
                               } catch (error) {
                                   // The renderer keeps the hole: later renders get a new one,
@@ -496,7 +563,7 @@ export class MapRenderer {
                 createdAt: now,
                 active: 0,
                 partial: false,
-                loaded: 0,
+                loaded: new Set(),
             };
             core = created;
             if (this.ttlMs !== 0) this.cores.push(core);
