@@ -587,8 +587,8 @@ describe('initServer', () => {
             const res = await app.request(path('up', 'down'));
             expect(res.status).toBe(200);
             expect(res.headers.get('cache-control')).toBe('no-store');
-            // every source down: an outage, not a map with holes
-            expect((await app.request(path('down'))).status).toBe(500);
+            // best effort, even with every source down
+            expect((await app.request(path('down'))).status).toBe(200);
         } finally {
             rmSync(dir, { recursive: true });
         }

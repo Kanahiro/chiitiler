@@ -253,10 +253,9 @@ A source, sprite or glyph range that fails to load (an upstream `5xx` or `429`, 
 error) fails the render with `500` by default, so that no image with holes is cached downstream.
 `CHIITILER_SKIP_FAILED_RESOURCES=true` renders without it instead, as if it were missing (an empty vector
 tile, a raster tile replaced by its parent, labels without those glyphs), logs a warning, and answers with
-`Cache-Control: no-store` in place of `CHIITILER_CACHE_CONTROL`. The next render loads it again. The style
-itself must still load, and a render with a resource left out that draws nothing at all (every pixel
-transparent) still answers `500`: that is an outage, not a map with holes. A `background` layer is drawn,
-so a style with one always answers `200` (with the background alone if every source is down).
+`Cache-Control: no-store` in place of `CHIITILER_CACHE_CONTROL`. The next render loads it again. This is
+best effort: with every source down, it answers `200` with whatever is left (the background, or an empty
+image), so watch the warnings to notice an outage. The style itself must still load.
 
 On `SIGTERM` / `SIGINT` the server stops accepting connections and exits once the requests in
 progress finish (at most 10 seconds).

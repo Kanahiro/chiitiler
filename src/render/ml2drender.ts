@@ -148,8 +148,8 @@ export interface InitOptions {
     transformFillExtrusion?: (layer: FillExtrusionLayer) => StyleLayer;
     /**
      * Render when a resource fails to load (`loadResource` rejects), leaving it out as if missing,
-     * instead of failing the render. Images drawn with it are `partial`. A render with a resource
-     * left out still fails when it draws nothing (every pixel transparent). Default: false.
+     * instead of failing the render (best effort, even if nothing is left to draw). Images drawn
+     * with it are `partial`. Default: false.
      */
     skipFailedResources?: boolean;
 }
@@ -161,12 +161,6 @@ interface Core {
     active: number;
     /** A resource failed to load and was left out: every render drawn with it may lack it. */
     partial: boolean;
-}
-
-/** Whether every pixel is transparent: nothing was drawn (a background layer is drawn). */
-function blank(rgba: Uint8Array): boolean {
-    for (let i = 3; i < rgba.length; i += 4) if (rgba[i] !== 0) return false;
-    return true;
 }
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
@@ -443,9 +437,6 @@ export class MapRenderer {
         const core = this.acquire();
         try {
             const data = (await render(core.renderer)) as Bytes;
-            // Nothing drawn is an outage, not a map with holes: it must not answer as one.
-            if (core.partial && blank(data))
-                throw new Error('resources failed to load: nothing to draw');
             return { data, partial: core.partial };
         } catch (error) {
             // A failed render may leave the renderer inconsistent: later renders use a new one.

@@ -26,9 +26,8 @@ type ChiitilerOptions = {
     concurrency?: number;
     /**
      * Render when a source, sprite or glyph range fails to load (an upstream 5xx, a timeout…),
-     * leaving it out as if missing, instead of failing the render. Such images are `partial`.
-     * A render with a resource left out still fails when it draws nothing (every pixel transparent).
-     * Default: false.
+     * leaving it out as if missing, instead of failing the render (best effort, even if nothing is
+     * left to draw). Such images are `partial`. Default: false.
      */
     skipFailedResources?: boolean;
 };

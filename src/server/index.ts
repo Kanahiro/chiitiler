@@ -25,7 +25,7 @@ type InitServerOptions = {
     maxRenders?: number;
     /**
      * Render without sources that fail to load (5xx, timeouts…) instead of answering 500; such
-     * images get `Cache-Control: no-store`. When nothing is drawn at all (every pixel transparent), the answer is still 500. Default: false.
+     * images get `Cache-Control: no-store`. Best effort: even with every source down. Default: false.
      */
     skipFailedResources?: boolean;
 };
