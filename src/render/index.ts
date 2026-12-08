@@ -24,6 +24,12 @@ type ChiitilerOptions = {
     maxSize?: number;
     /** Renders of a style drawn in parallel. Default: `CONCURRENCY`, libuv's thread pool size. */
     concurrency?: number;
+    /**
+     * Render when a source, sprite or glyph range fails to load (an upstream 5xx, a timeout…),
+     * leaving it out as if missing, instead of failing the render. Such images are `partial`.
+     * Default: false.
+     */
+    skipFailedResources?: boolean;
 };
 
 type RenderTileOptions = {
@@ -155,6 +161,7 @@ class Chiitiler {
     private readonly protocols?: Protocols;
     private readonly maxSize: number;
     private readonly concurrency: number;
+    private readonly skipFailedResources: boolean;
     private readonly styles = new LRUCache<
         string,
         { key: string; style: StyleSpecification; loadedAt: number }
@@ -165,11 +172,18 @@ class Chiitiler {
         max: 10,
     });
 
-    constructor({ cache, protocols, maxSize, concurrency }: ChiitilerOptions) {
+    constructor({
+        cache,
+        protocols,
+        maxSize,
+        concurrency,
+        skipFailedResources,
+    }: ChiitilerOptions) {
         this.cache = loggingWrites(cache);
         this.protocols = protocols;
         this.maxSize = maxSize ?? DEFAULT_MAX_SIZE;
         this.concurrency = concurrency ?? CONCURRENCY;
+        this.skipFailedResources = skipFailedResources ?? false;
     }
 
     /** Render a slippy-map tile. */
@@ -345,6 +359,7 @@ class Chiitiler {
         if (renderer === undefined) {
             renderer = MapRenderer.init(style, {
                 concurrency: this.concurrency,
+                skipFailedResources: this.skipFailedResources,
                 // null = 404 (empty vector tile, missing raster); errors fail the render
                 loadResource: async (url) => {
                     let buf: Uint8Array | null;

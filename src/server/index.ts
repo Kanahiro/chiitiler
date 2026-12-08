@@ -23,6 +23,11 @@ type InitServerOptions = {
     crs?: CrsCatalog;
     /** Renders in progress (waiting included) beyond which requests answer 503. Default: no limit. */
     maxRenders?: number;
+    /**
+     * Render without sources that fail to load (5xx, timeouts…) instead of answering 500; such
+     * images get `Cache-Control: no-store`. Default: false.
+     */
+    skipFailedResources?: boolean;
 };
 
 type InitializedServer = {
@@ -53,6 +58,7 @@ function initServer(options: InitServerOptions): InitializedServer {
         cacheControl: options.cacheControl,
         crs: options.crs,
         maxRenders: options.maxRenders,
+        skipFailedResources: options.skipFailedResources,
     });
 
     return {

@@ -302,6 +302,36 @@ describe('errors', () => {
         expect(error).toBeInstanceOf(Error);
         expect(error).not.toBeInstanceOf(RangeError);
     });
+
+    it('skipFailedResources renders without a failing resource, then loads it again', async () => {
+        let fail = true;
+        const chiitiler = new Chiitiler({
+            cache: none,
+            skipFailedResources: true,
+            protocols: {
+                test: async (url) => {
+                    if (fail) throw new Error('upstream error 503');
+                    const path = url.slice('test://'.length);
+                    return new Uint8Array(
+                        await readFile(`localdata/tiles/${path}`),
+                    );
+                },
+            },
+        });
+        const render = () =>
+            chiitiler.renderTile({
+                stylejson: circles('test://{z}/{x}/{y}.pbf'),
+                ...tile,
+                tileSize: 512,
+            });
+        const holed = await render();
+        expect(holed.partial).toBe(true);
+        expect(holed.data.some((v) => v !== 0)).toBe(false); // no circles
+        fail = false;
+        const whole = await render();
+        expect(whole.partial).toBe(false);
+        expect(whole.data.some((v) => v !== 0)).toBe(true);
+    });
 });
 
 describe('margin', () => {

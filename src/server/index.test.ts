@@ -545,6 +545,49 @@ describe('initServer', () => {
         expect((await app.request('/other.png?url=x')).status).toBe(404);
     });
 
+    it('skipFailedResources answers images with holes, not to be cached', async () => {
+        const options = {
+            port: 8989,
+            cache: cache.noneCache(),
+            debug: false,
+            cacheControl: 'public, max-age=60',
+        };
+        const strict = initServer(options).app;
+        const { app } = initServer({ ...options, skipFailedResources: true });
+        const dir = mkdtempSync(join(tmpdir(), 'chiitiler-'));
+        const style = join(dir, 'style.json');
+        // nothing listens on port 9: every tile fails to load
+        writeFileSync(
+            style,
+            JSON.stringify({
+                version: 8,
+                sources: {
+                    v: {
+                        type: 'vector',
+                        tiles: ['http://127.0.0.1:9/{z}/{x}/{y}.pbf'],
+                    },
+                },
+                layers: [
+                    {
+                        id: 'c',
+                        type: 'circle',
+                        source: 'v',
+                        'source-layer': 'l',
+                    },
+                ],
+            }),
+        );
+        const path = `/tiles/0/0/0.png?url=${encodeURIComponent(`file://${style}`)}`;
+        try {
+            expect((await strict.request(path)).status).toBe(500);
+            const res = await app.request(path);
+            expect(res.status).toBe(200);
+            expect(res.headers.get('cache-control')).toBe('no-store');
+        } finally {
+            rmSync(dir, { recursive: true });
+        }
+    });
+
     it('keeps the event loop free while rendering', async () => {
         const { app } = initServer({
             port: 8989,

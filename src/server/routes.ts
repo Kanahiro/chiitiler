@@ -25,6 +25,8 @@ type RouteOptions = {
     crs?: CrsCatalog;
     /** Renders in progress (waiting included) beyond which requests answer 503. Default: no limit. */
     maxRenders?: number;
+    /** Render without sources that fail to load; such images get `Cache-Control: no-store`. */
+    skipFailedResources?: boolean;
 };
 
 /** CRSs by id. */
@@ -85,15 +87,24 @@ function imageRoute<P extends { ext: SupportedFormat }>(
             });
         renders.count++;
         try {
+            const rendered = await render(
+                { ...params, stylejson: input.stylejson },
+                crs,
+            );
             const image = await encode(
-                await render({ ...params, stylejson: input.stylejson }, crs),
+                rendered,
                 params.ext,
                 Number(c.req.query('quality') ?? 100),
             );
             const type = params.ext === 'jpg' ? 'jpeg' : params.ext;
             const headers: Record<string, string> = {
                 'Content-Type': `image/${type}`,
-                ...(cacheControl ? { 'Cache-Control': cacheControl } : {}),
+                // an image with holes must not outlive the upstream failure in a CDN
+                ...(rendered.partial
+                    ? { 'Cache-Control': 'no-store' }
+                    : cacheControl
+                      ? { 'Cache-Control': cacheControl }
+                      : {}),
             };
             if (c.req.method !== 'GET') return c.body(image, 200, headers);
             // Lets clients and caches revalidate (304 without the image). Hashed here, from the

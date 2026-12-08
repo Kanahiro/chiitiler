@@ -226,6 +226,7 @@ CHIITILER_CACHE_METHOD=file CHIITILER_PROCESSES=0 chiitiler
 | `CHIITILER_MAX_SIZE` | `4096` |
 | `CHIITILER_MAX_RENDERS` | `0` (no limit) |
 | `CHIITILER_CACHE_CONTROL` | (none) |
+| `CHIITILER_SKIP_FAILED_RESOURCES` | `false` |
 | `CHIITILER_CORS` | (none) |
 | `CHIITILER_CRS_DIR` | the package's [`crs/`](crs) |
 
@@ -247,6 +248,13 @@ bodies are limited to 64 MiB.
 keep them; chiitiler doesn't cache rendered images itself). `GET` images carry an `ETag`, so
 `If-None-Match` revalidations answer `304`. `CHIITILER_CORS` adds CORS headers for `*` or a comma-separated
 list of origins.
+
+A source, sprite or glyph range that fails to load (an upstream `5xx` or `429`, a timeout, a network
+error) fails the render with `500` by default, so that no image with holes is cached downstream.
+`CHIITILER_SKIP_FAILED_RESOURCES=true` renders without it instead, as if it were missing (an empty vector
+tile, a raster tile replaced by its parent, labels without those glyphs), logs a warning, and answers with
+`Cache-Control: no-store` in place of `CHIITILER_CACHE_CONTROL`. The next render loads it again. The style
+itself must still load.
 
 On `SIGTERM` / `SIGINT` the server stops accepting connections and exits once the requests in
 progress finish (at most 10 seconds).

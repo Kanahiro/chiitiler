@@ -129,6 +129,7 @@ function readConfig(env: Env = process.env): Config {
         // 0: no limit
         maxRenders: integer(env, 'CHIITILER_MAX_RENDERS', 0, 0) || undefined,
         cacheControl: read(env, 'CHIITILER_CACHE_CONTROL'),
+        skipFailedResources: boolean(env, 'CHIITILER_SKIP_FAILED_RESOURCES'),
         crs: readCrs(env),
         corsOrigins: read(env, 'CHIITILER_CORS')
             ?.split(',')

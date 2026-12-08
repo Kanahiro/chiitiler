@@ -54,6 +54,7 @@ describe('configuration', () => {
         expect(config.maxRenders).toBeUndefined(); // no limit
         expect(readConfig({ CHIITILER_MAX_RENDERS: '64' }).maxRenders).toBe(64);
         expect(config.cacheControl).toBeUndefined();
+        expect(config.skipFailedResources).toBe(false);
         expect(config.corsOrigins).toBeUndefined();
     });
 
@@ -65,6 +66,7 @@ describe('configuration', () => {
             CHIITILER_PROCESSES: '2',
             CHIITILER_MAX_SIZE: '2048',
             CHIITILER_CACHE_CONTROL: 'public, max-age=60',
+            CHIITILER_SKIP_FAILED_RESOURCES: 'true',
             CHIITILER_CORS: 'https://a.example, https://b.example',
         });
         expect(config.cache.name).toBe('file');
@@ -73,6 +75,7 @@ describe('configuration', () => {
         expect(config.processes).toBe(2);
         expect(config.maxSize).toBe(2048);
         expect(config.cacheControl).toBe('public, max-age=60');
+        expect(config.skipFailedResources).toBe(true);
         expect(config.corsOrigins).toEqual([
             'https://a.example',
             'https://b.example',
