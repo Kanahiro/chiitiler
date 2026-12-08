@@ -149,7 +149,7 @@ export interface InitOptions {
     /**
      * Render when a resource fails to load (`loadResource` rejects), leaving it out as if missing,
      * instead of failing the render. Images drawn with it are `partial`. A render with a resource
-     * left out still fails when it draws nothing (one color: the background alone). Default: false.
+     * left out still fails when it draws nothing (every pixel transparent). Default: false.
      */
     skipFailedResources?: boolean;
 }
@@ -163,10 +163,9 @@ interface Core {
     partial: boolean;
 }
 
-/** Whether every pixel is the same: nothing was drawn but the background. */
+/** Whether every pixel is transparent: nothing was drawn (a background layer is drawn). */
 function blank(rgba: Uint8Array): boolean {
-    for (let i = 4; i < rgba.length; i++)
-        if (rgba[i] !== rgba[i % 4]) return false;
+    for (let i = 3; i < rgba.length; i += 4) if (rgba[i] !== 0) return false;
     return true;
 }
 

@@ -340,6 +340,14 @@ describe('errors', () => {
         // nothing drawn: an outage, not a map with holes
         await expect(render('bad')).rejects.toThrow('nothing to draw');
         expect((await render('ok', 'bad')).partial).toBe(true);
+        // a background layer is drawn
+        const background = circles('bad://{z}/{x}/{y}.pbf');
+        background.layers.unshift({ id: 'bg', type: 'background' });
+        const drawn = await chiitiler.renderTile({
+            stylejson: background,
+            ...tile,
+        });
+        expect(drawn.partial).toBe(true);
         fail = false;
         expect((await render('ok', 'bad')).partial).toBe(false);
     });
