@@ -100,7 +100,7 @@ function imageRoute<P extends { ext: SupportedFormat }>(
             const headers: Record<string, string> = {
                 'Content-Type': `image/${type}`,
                 // an image with holes must not outlive the upstream failure in a CDN
-                ...(rendered.partial
+                ...(rendered.hasFailedResources
                     ? { 'Cache-Control': 'no-store' }
                     : cacheControl
                       ? { 'Cache-Control': cacheControl }

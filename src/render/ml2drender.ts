@@ -117,10 +117,10 @@ export interface RenderedImage {
     /** `quality` 0–100, full (4:4:4) chroma. Throws without `@napi-rs/image`. */
     toAvif(quality: number): Promise<Uint8Array<ArrayBuffer>>;
     /**
-     * Drawn with resources that failed to load left out (`skipFailedResources`): don't keep it
-     * for long.
+     * Drawn with resources that failed to load left out (`skipFailedResources`), or with a renderer
+     * that left some out: it may lack them, so don't keep it for long.
      */
-    partial: boolean;
+    hasFailedResources: boolean;
 }
 
 /** Style Spec layers supported by the 2D renderer. */
@@ -149,7 +149,7 @@ export interface InitOptions {
     /**
      * Render when a resource fails to load (`loadResource` rejects), leaving it out as if missing,
      * instead of failing the render (best effort, even if nothing is left to draw). Images drawn
-     * with it are `partial`. Default: false.
+     * with it have `hasFailedResources`. Default: false.
      */
     skipFailedResources?: boolean;
 }
@@ -160,7 +160,7 @@ interface Core {
     createdAt: number;
     active: number;
     /** A resource failed to load and was left out: every render drawn with it may lack it. */
-    partial: boolean;
+    hasFailedResources: boolean;
 }
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
@@ -381,8 +381,14 @@ export class MapRenderer {
     /** Fetch required resources and return a new RGBA image of a Web Mercator camera. */
     async renderView(view: View): Promise<RenderedImage> {
         const args = nativeView(view);
-        const { data, partial } = await this.draw((r) => r.renderView(args));
-        return image(data, Math.round(args.width * args.pixelRatio), partial);
+        const { data, hasFailedResources } = await this.draw((r) =>
+            r.renderView(args),
+        );
+        return image(
+            data,
+            Math.round(args.width * args.pixelRatio),
+            hasFailedResources,
+        );
     }
 
     /** `renderView` of an XYZ tile of the Web Mercator grid. */
@@ -424,20 +430,20 @@ export class MapRenderer {
             render = (r) => r.renderView(args);
             width = () => Math.round(args.width * args.pixelRatio);
         }
-        const { data, partial } = await this.draw((r) =>
+        const { data, hasFailedResources } = await this.draw((r) =>
             drawProjected(r, crs, render),
         );
-        return image(data, width(data.length / 4), partial);
+        return image(data, width(data.length / 4), hasFailedResources);
     }
 
     /** Draw with a renderer; one whose render failed is not reused. */
     private async draw(
         render: (renderer: Renderer) => Promise<Uint8Array>,
-    ): Promise<{ data: Bytes; partial: boolean }> {
+    ): Promise<{ data: Bytes; hasFailedResources: boolean }> {
         const core = this.acquire();
         try {
             const data = (await render(core.renderer)) as Bytes;
-            return { data, partial: core.partial };
+            return { data, hasFailedResources: core.hasFailedResources };
         } catch (error) {
             // A failed render may leave the renderer inconsistent: later renders use a new one.
             this.retire(core);
@@ -475,7 +481,7 @@ export class MapRenderer {
                               } catch (error) {
                                   // The renderer keeps the hole: later renders get a new one,
                                   // which loads the resource again.
-                                  created.partial = true;
+                                  created.hasFailedResources = true;
                                   this.retire(created);
                                   log('WARNING', 'resource left out', {
                                       // the query may hold credentials
@@ -488,7 +494,7 @@ export class MapRenderer {
                 }),
                 createdAt: now,
                 active: 0,
-                partial: false,
+                hasFailedResources: false,
             };
             core = created;
             if (this.ttlMs !== 0) this.cores.push(core);
@@ -542,14 +548,14 @@ function checkQuality(quality: number): void {
 export function image(
     data: Bytes,
     width: number,
-    partial = false,
+    hasFailedResources = false,
 ): RenderedImage {
     const height = data.length / 4 / width;
     return {
         width,
         height,
         data,
-        partial,
+        hasFailedResources,
         toPng: () => encodePng(data, width, height) as Promise<Bytes>,
         toWebp: async (quality) => {
             checkQuality(quality);

@@ -338,10 +338,10 @@ describe('errors', () => {
             });
         };
         // best effort, even with nothing left to draw
-        expect((await render('bad')).partial).toBe(true);
-        expect((await render('ok', 'bad')).partial).toBe(true);
+        expect((await render('bad')).hasFailedResources).toBe(true);
+        expect((await render('ok', 'bad')).hasFailedResources).toBe(true);
         fail = false;
-        expect((await render('ok', 'bad')).partial).toBe(false);
+        expect((await render('ok', 'bad')).hasFailedResources).toBe(false);
     });
 });
 
