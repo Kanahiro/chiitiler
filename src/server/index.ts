@@ -25,7 +25,7 @@ type InitServerOptions = {
     maxRenders?: number;
     /**
      * Render without sources that fail to load (5xx, timeouts…) instead of answering 500; such
-     * images get `Cache-Control: no-store`. When no source loads anything (and none is inline GeoJSON), the answer is still 500. Default: false.
+     * images get `Cache-Control: no-store`. When nothing but the background is drawn, the answer is still 500. Default: false.
      */
     skipFailedResources?: boolean;
 };
