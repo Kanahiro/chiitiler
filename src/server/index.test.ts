@@ -545,6 +545,55 @@ describe('initServer', () => {
         expect((await app.request('/other.png?url=x')).status).toBe(404);
     });
 
+    it('skipFailedResources answers images with holes, not to be cached', async () => {
+        const options = {
+            port: 8989,
+            cache: cache.noneCache(),
+            debug: false,
+            cacheControl: 'public, max-age=60',
+        };
+        const strict = initServer(options).app;
+        const { app } = initServer({ ...options, skipFailedResources: true });
+        const dir = mkdtempSync(join(tmpdir(), 'chiitiler-'));
+        const sources = {
+            // nothing listens on port 9: its tiles fail to load
+            down: 'http://127.0.0.1:9/{z}/{x}/{y}.pbf',
+            up: `file://${process.cwd()}/localdata/tiles/{z}/{x}/{y}.pbf`,
+        };
+        const path = (...ids: (keyof typeof sources)[]) => {
+            const style = join(dir, `${ids.join('-')}.json`);
+            writeFileSync(
+                style,
+                JSON.stringify({
+                    version: 8,
+                    sources: Object.fromEntries(
+                        ids.map((id) => [
+                            id,
+                            { type: 'vector', tiles: [sources[id]] },
+                        ]),
+                    ),
+                    layers: ids.map((id) => ({
+                        id,
+                        type: 'circle',
+                        source: id,
+                        'source-layer': 'P2921',
+                    })),
+                }),
+            );
+            return `/tiles/0/0/0.png?url=${encodeURIComponent(`file://${style}`)}`;
+        };
+        try {
+            expect((await strict.request(path('up', 'down'))).status).toBe(500);
+            const res = await app.request(path('up', 'down'));
+            expect(res.status).toBe(200);
+            expect(res.headers.get('cache-control')).toBe('no-store');
+            // best effort, even with every source down
+            expect((await app.request(path('down'))).status).toBe(200);
+        } finally {
+            rmSync(dir, { recursive: true });
+        }
+    });
+
     it('keeps the event loop free while rendering', async () => {
         const { app } = initServer({
             port: 8989,

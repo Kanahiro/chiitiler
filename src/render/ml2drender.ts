@@ -14,6 +14,8 @@ import {
     type View as NativeView,
 } from '@ml2drender/node';
 
+import { log } from '../log.js';
+
 /**
  * A CRS, with a tile grid for it. Chiitiler's own type (ml2drender's is 0.x and may change): the
  * renderer's is checked against it where it is passed.
@@ -114,6 +116,11 @@ export interface RenderedImage {
     toJpeg(quality: number): Promise<Uint8Array<ArrayBuffer>>;
     /** `quality` 0–100, full (4:4:4) chroma. Throws without `@napi-rs/image`. */
     toAvif(quality: number): Promise<Uint8Array<ArrayBuffer>>;
+    /**
+     * Drawn with resources that failed to load left out (`skipFailedResources`), or with a renderer
+     * that left some out: it may lack them, so don't keep it for long.
+     */
+    hasFailedResources: boolean;
 }
 
 /** Style Spec layers supported by the 2D renderer. */
@@ -139,6 +146,12 @@ export interface InitOptions {
     concurrency?: number;
     /** Replace each fill-extrusion layer. Defaults to a fill preserving its 2D appearance. */
     transformFillExtrusion?: (layer: FillExtrusionLayer) => StyleLayer;
+    /**
+     * Render when a resource fails to load (`loadResource` rejects), leaving it out as if missing,
+     * instead of failing the render (best effort, even if nothing is left to draw). Images drawn
+     * with it have `hasFailedResources`. Default: false.
+     */
+    skipFailedResources?: boolean;
 }
 
 /** A renderer shared by overlapping renders (they take turns on it); dropped once retired and idle. */
@@ -146,6 +159,8 @@ interface Core {
     renderer: Renderer;
     createdAt: number;
     active: number;
+    /** A resource failed to load and was left out: every render drawn with it may lack it. */
+    hasFailedResources: boolean;
 }
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
@@ -338,6 +353,7 @@ export class MapRenderer {
         private readonly loadResource: InitOptions['loadResource'],
         private readonly ttlMs: number,
         private readonly concurrency: number,
+        private readonly skipFailedResources: boolean,
     ) {}
 
     /** Snapshot a style object. Resource URLs are passed to `loadResource` as written. */
@@ -358,14 +374,21 @@ export class MapRenderer {
             options.loadResource,
             ttlMs,
             concurrency,
+            options.skipFailedResources ?? false,
         );
     }
 
     /** Fetch required resources and return a new RGBA image of a Web Mercator camera. */
     async renderView(view: View): Promise<RenderedImage> {
         const args = nativeView(view);
-        const data = await this.draw((r) => r.renderView(args));
-        return image(data, Math.round(args.width * args.pixelRatio));
+        const { data, hasFailedResources } = await this.draw((r) =>
+            r.renderView(args),
+        );
+        return image(
+            data,
+            Math.round(args.width * args.pixelRatio),
+            hasFailedResources,
+        );
     }
 
     /** `renderView` of an XYZ tile of the Web Mercator grid. */
@@ -407,17 +430,20 @@ export class MapRenderer {
             render = (r) => r.renderView(args);
             width = () => Math.round(args.width * args.pixelRatio);
         }
-        const data = await this.draw((r) => drawProjected(r, crs, render));
-        return image(data, width(data.length / 4));
+        const { data, hasFailedResources } = await this.draw((r) =>
+            drawProjected(r, crs, render),
+        );
+        return image(data, width(data.length / 4), hasFailedResources);
     }
 
     /** Draw with a renderer; one whose render failed is not reused. */
     private async draw(
         render: (renderer: Renderer) => Promise<Uint8Array>,
-    ): Promise<Bytes> {
+    ): Promise<{ data: Bytes; hasFailedResources: boolean }> {
         const core = this.acquire();
         try {
-            return (await render(core.renderer)) as Bytes;
+            const data = (await render(core.renderer)) as Bytes;
+            return { data, hasFailedResources: core.hasFailedResources };
         } catch (error) {
             // A failed render may leave the renderer inconsistent: later renders use a new one.
             this.retire(core);
@@ -445,13 +471,32 @@ export class MapRenderer {
             !core ||
             (core.active > 0 && this.cores.length < this.concurrency)
         ) {
-            core = {
+            const created: Core = {
                 renderer: new Renderer(this.style, {
-                    loadResource: this.loadResource,
+                    loadResource: !this.skipFailedResources
+                        ? this.loadResource
+                        : async (url) => {
+                              try {
+                                  return await this.loadResource(url);
+                              } catch (error) {
+                                  // The renderer keeps the hole: later renders get a new one,
+                                  // which loads the resource again.
+                                  created.hasFailedResources = true;
+                                  this.retire(created);
+                                  log('WARNING', 'resource left out', {
+                                      // the query may hold credentials
+                                      url: url.split('?')[0],
+                                      error,
+                                  });
+                                  return null;
+                              }
+                          },
                 }),
                 createdAt: now,
                 active: 0,
+                hasFailedResources: false,
             };
+            core = created;
             if (this.ttlMs !== 0) this.cores.push(core);
         }
         core.active++;
@@ -500,12 +545,17 @@ function checkQuality(quality: number): void {
 }
 
 /** `width` device pixels wide; the height follows from the bytes (tiles of a grid need not be square). */
-export function image(data: Bytes, width: number): RenderedImage {
+export function image(
+    data: Bytes,
+    width: number,
+    hasFailedResources = false,
+): RenderedImage {
     const height = data.length / 4 / width;
     return {
         width,
         height,
         data,
+        hasFailedResources,
         toPng: () => encodePng(data, width, height) as Promise<Bytes>,
         toWebp: async (quality) => {
             checkQuality(quality);

@@ -302,6 +302,47 @@ describe('errors', () => {
         expect(error).toBeInstanceOf(Error);
         expect(error).not.toBeInstanceOf(RangeError);
     });
+
+    it('skipFailedResources renders without a failing resource, then loads it again', async () => {
+        let fail = true;
+        const read = async (url: string) =>
+            new Uint8Array(
+                await readFile(`localdata/tiles/${url.split('://')[1]}`),
+            );
+        const chiitiler = new Chiitiler({
+            cache: none,
+            skipFailedResources: true,
+            protocols: {
+                ok: read,
+                bad: async (url) => {
+                    if (fail) throw new Error('upstream error 503');
+                    return read(url);
+                },
+            },
+        });
+        const render = (...schemes: string[]) => {
+            const style = circles('');
+            style.sources = {};
+            style.layers = schemes.map((scheme) => {
+                style.sources[scheme] = {
+                    type: 'vector',
+                    tiles: [`${scheme}://{z}/{x}/{y}.pbf`],
+                    maxzoom: 6,
+                };
+                return { ...style.layers[0], id: scheme, source: scheme };
+            }) as StyleSpecification['layers'];
+            return chiitiler.renderTile({
+                stylejson: style,
+                ...tile,
+                tileSize: 512,
+            });
+        };
+        // best effort, even with nothing left to draw
+        expect((await render('bad')).hasFailedResources).toBe(true);
+        expect((await render('ok', 'bad')).hasFailedResources).toBe(true);
+        fail = false;
+        expect((await render('ok', 'bad')).hasFailedResources).toBe(false);
+    });
 });
 
 describe('margin', () => {
