@@ -254,7 +254,8 @@ error) fails the render with `500` by default, so that no image with holes is ca
 `CHIITILER_SKIP_FAILED_RESOURCES=true` renders without it instead, as if it were missing (an empty vector
 tile, a raster tile replaced by its parent, labels without those glyphs), logs a warning, and answers with
 `Cache-Control: no-store` in place of `CHIITILER_CACHE_CONTROL`. The next render loads it again. The style
-itself must still load.
+itself must still load, and a render for which no resource loads at all (every upstream down) still answers
+`500`: that is an outage, not a map with holes.
 
 On `SIGTERM` / `SIGINT` the server stops accepting connections and exits once the requests in
 progress finish (at most 10 seconds).

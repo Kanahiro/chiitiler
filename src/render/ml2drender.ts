@@ -148,7 +148,8 @@ export interface InitOptions {
     transformFillExtrusion?: (layer: FillExtrusionLayer) => StyleLayer;
     /**
      * Render when a resource fails to load (`loadResource` rejects), leaving it out as if missing,
-     * instead of failing the render. Images drawn with it are `partial`. Default: false.
+     * instead of failing the render. Images drawn with it are `partial`. A render still fails when
+     * no resource loaded at all. Default: false.
      */
     skipFailedResources?: boolean;
 }
@@ -160,6 +161,8 @@ interface Core {
     active: number;
     /** A resource failed to load and was left out: every render drawn with it may lack it. */
     partial: boolean;
+    /** Resources loaded (found or missing), with `skipFailedResources`. */
+    loaded: number;
 }
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
@@ -436,6 +439,9 @@ export class MapRenderer {
         const core = this.acquire();
         try {
             const data = (await render(core.renderer)) as Bytes;
+            // Nothing loaded is an outage, not a map with holes: it must not answer as one.
+            if (core.partial && core.loaded === 0)
+                throw new Error('every resource failed to load');
             return { data, partial: core.partial };
         } catch (error) {
             // A failed render may leave the renderer inconsistent: later renders use a new one.
@@ -470,7 +476,9 @@ export class MapRenderer {
                         ? this.loadResource
                         : async (url) => {
                               try {
-                                  return await this.loadResource(url);
+                                  const bytes = await this.loadResource(url);
+                                  created.loaded++;
+                                  return bytes;
                               } catch (error) {
                                   // The renderer keeps the hole: later renders get a new one,
                                   // which loads the resource again.
@@ -488,6 +496,7 @@ export class MapRenderer {
                 createdAt: now,
                 active: 0,
                 partial: false,
+                loaded: 0,
             };
             core = created;
             if (this.ttlMs !== 0) this.cores.push(core);

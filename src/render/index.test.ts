@@ -305,32 +305,39 @@ describe('errors', () => {
 
     it('skipFailedResources renders without a failing resource, then loads it again', async () => {
         let fail = true;
+        const read = async (url: string) =>
+            new Uint8Array(
+                await readFile(`localdata/tiles/${url.split('://')[1]}`),
+            );
         const chiitiler = new Chiitiler({
             cache: none,
             skipFailedResources: true,
             protocols: {
-                test: async (url) => {
+                ok: read,
+                bad: async (url) => {
                     if (fail) throw new Error('upstream error 503');
-                    const path = url.slice('test://'.length);
-                    return new Uint8Array(
-                        await readFile(`localdata/tiles/${path}`),
-                    );
+                    return read(url);
                 },
             },
         });
-        const render = () =>
-            chiitiler.renderTile({
-                stylejson: circles('test://{z}/{x}/{y}.pbf'),
-                ...tile,
-                tileSize: 512,
-            });
-        const holed = await render();
-        expect(holed.partial).toBe(true);
-        expect(holed.data.some((v) => v !== 0)).toBe(false); // no circles
+        const render = (...schemes: string[]) => {
+            const style = circles('');
+            style.sources = {};
+            style.layers = schemes.map((scheme) => {
+                style.sources[scheme] = {
+                    type: 'vector',
+                    tiles: [`${scheme}://{z}/{x}/{y}.pbf`],
+                    maxzoom: 6,
+                };
+                return { ...style.layers[0], id: scheme, source: scheme };
+            }) as StyleSpecification['layers'];
+            return chiitiler.renderTile({ stylejson: style, ...tile });
+        };
+        // nothing loaded: an outage, not a map with holes
+        await expect(render('bad')).rejects.toThrow('every resource failed');
+        expect((await render('ok', 'bad')).partial).toBe(true);
         fail = false;
-        const whole = await render();
-        expect(whole.partial).toBe(false);
-        expect(whole.data.some((v) => v !== 0)).toBe(true);
+        expect((await render('ok', 'bad')).partial).toBe(false);
     });
 });
 
