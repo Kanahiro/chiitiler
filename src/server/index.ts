@@ -7,7 +7,8 @@ import { serve } from '@hono/node-server';
 
 import type { Cache } from '../cache/index.js';
 import { getDebugPage, getEditorPage } from './debug.js';
-import { type CrsCatalog, registerRoutes } from './routes.js';
+import type { CrsCatalog } from './factory.js';
+import { routes } from './routes.js';
 import { log } from '../log.js';
 
 type InitServerOptions = {
@@ -64,13 +65,16 @@ function initServer(options: InitServerOptions): InitializedServer {
         hono.get('/editor', getEditorPage);
     }
     hono.get('/health', (c) => c.text('OK'));
-    registerRoutes(hono, {
-        cache: options.cache,
-        maxSize: options.maxSize,
-        cacheControl: options.cacheControl,
-        crs: options.crs,
-        maxRenders: options.maxRenders,
-    });
+    hono.route(
+        '/',
+        routes({
+            cache: options.cache,
+            maxSize: options.maxSize,
+            cacheControl: options.cacheControl,
+            crs: options.crs,
+            maxRenders: options.maxRenders,
+        }),
+    );
 
     return {
         app: hono,
