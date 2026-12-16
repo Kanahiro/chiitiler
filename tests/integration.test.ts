@@ -198,7 +198,7 @@ describe('intergration test', () => {
             body: 'not-json',
         });
         expect(res2.status).toBe(400);
-        expect(await res2.text()).toBe('invalid stylejson');
+        expect(await res2.text()).toBe('Malformed JSON in request body');
 
         // null style
         const res3 = await fetch('http://localhost:3000/tiles/0/0/0.png', {
@@ -311,7 +311,7 @@ describe('intergration test', () => {
             },
         );
         expect(res2.status).toBe(400);
-        expect(await res2.text()).toBe('invalid stylejson');
+        expect(await res2.text()).toBe('Malformed JSON in request body');
     });
 
     test('GET /static', async () => {
@@ -415,7 +415,7 @@ describe('intergration test', () => {
             },
         );
         expect(res2.status).toBe(400);
-        expect(await res2.text()).toBe('invalid stylejson');
+        expect(await res2.text()).toBe('Malformed JSON in request body');
     });
 });
 

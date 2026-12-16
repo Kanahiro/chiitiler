@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 
 import { Hono } from 'hono/quick';
 import { cors } from 'hono/cors';
+import { HTTPException } from 'hono/http-exception';
 import { serve } from '@hono/node-server';
 
 import type { Cache } from '../cache/index.js';
@@ -35,6 +36,22 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 function initServer(options: InitServerOptions): InitializedServer {
     const hono = new Hono();
+    hono.onError((err, c) => {
+        if (!(err instanceof HTTPException)) {
+            log('ERROR', 'request failed', {
+                method: c.req.method,
+                path: c.req.path,
+                error: err,
+            });
+            return c.text('Internal Server Error', 500);
+        }
+        // A request that failed validation (defineHandler): the message of its first issue, as text.
+        const cause = err.cause as
+            | { issues?: { issues: { message: string }[] }[] }
+            | undefined;
+        const issue = cause?.issues?.[0]?.issues[0];
+        return issue ? c.text(issue.message, 400) : err.getResponse();
+    });
     if (options.corsOrigins?.length) {
         const [first] = options.corsOrigins;
         hono.use(

@@ -131,7 +131,7 @@ describe('initServer', () => {
             // malformed JSON body
             const res2 = await jsonPost(path, 'not-json');
             expect(res2.status).toBe(400);
-            expect(await res2.text()).toBe('invalid stylejson');
+            expect(await res2.text()).toBe('Malformed JSON in request body');
 
             // null style
             const res3 = await jsonPost(path, '{"style":null}');
@@ -153,6 +153,14 @@ describe('initServer', () => {
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe('invalid crs');
             }
+
+            // a body without Content-Type: application/json is not read
+            const res5 = await app.request(path, {
+                method: 'POST',
+                body: `{"style":${style}}`,
+            });
+            expect(res5.status).toBe(400);
+            expect(await res5.text()).toBe('invalid stylejson');
 
             // an invalid style is reported before an invalid crs
             const res4 = await jsonPost(path, '{"style":1,"crs":5}');
