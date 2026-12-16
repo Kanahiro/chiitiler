@@ -54,7 +54,7 @@
         "@vitest/coverage-v8": "^5.1.2",
         "autocannon": "^9.0.0",
         "esbuild": "^0.28.2",
-        "hono": "^4.13.24",
+        "hono": "^5.0.0",
         "image-size": "^2.3.0",
         "tsx": "^4.23.15",
         "typedoc": "^0.28.20",
