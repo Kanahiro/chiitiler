@@ -136,13 +136,12 @@ function imageRoute<P extends { ext: SupportedFormat }>(
         }),
         (c) =>
             handle(c, async () => {
-                const body = await c.req
-                    .json<{ style?: unknown; crs?: unknown }>()
-                    .catch(() => null);
-                const style = body?.style;
+                const body = await c.req.json().catch(() => null);
+                if (!isObject(body)) return c.body('invalid stylejson', 400);
+                const style = 'style' in body ? body.style : undefined;
                 if (!isValidStylejson(style))
                     return c.body('invalid stylejson', 400);
-                const crs = body?.crs;
+                const crs = 'crs' in body ? body.crs : undefined;
                 // the rest is checked by the renderer (400 when invalid)
                 if (
                     crs !== undefined &&
