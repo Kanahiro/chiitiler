@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import * as z from 'zod';
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 
 import { isSupportedFormat, isValidStylejson } from './utils.js';
@@ -41,6 +42,19 @@ type Input = { stylejson: string | StyleSpecification; crs?: Crs };
 
 const isObject = (v: unknown): v is object =>
     v !== null && typeof v === 'object';
+
+/** The body of POST image routes. The renderer checks the rest of `crs` (400 when invalid). */
+const PostBody = z.object({
+    style: z.custom<StyleSpecification>(isValidStylejson),
+    crs: z
+        .object({
+            projjson: z.custom<object>(isObject),
+            tileMatrixSet: z
+                .custom<NonNullable<Crs['tileMatrixSet']>>(isObject)
+                .optional(),
+        })
+        .optional(),
+});
 
 /**
  * `GET path?url=<style URL>` and `POST path` with `{ "style": {...}, "crs"?: {...} }`, both
@@ -136,26 +150,17 @@ function imageRoute<P extends { ext: SupportedFormat }>(
         }),
         (c) =>
             handle(c, async () => {
-                const body = await c.req.json().catch(() => null);
-                if (!isObject(body)) return c.body('invalid stylejson', 400);
-                const style = 'style' in body ? body.style : undefined;
-                if (!isValidStylejson(style))
-                    return c.body('invalid stylejson', 400);
-                const crs = 'crs' in body ? body.crs : undefined;
-                // the rest is checked by the renderer (400 when invalid)
-                if (
-                    crs !== undefined &&
-                    !(
-                        isObject(crs) &&
-                        'projjson' in crs &&
-                        isObject(crs.projjson) &&
-                        (!('tileMatrixSet' in crs) ||
-                            crs.tileMatrixSet === undefined ||
-                            isObject(crs.tileMatrixSet))
-                    )
-                )
-                    return c.body('invalid crs', 400);
-                return { stylejson: style, crs: crs as Crs | undefined };
+                const body = PostBody.safeParse(
+                    await c.req.json().catch(() => null),
+                );
+                if (body.success)
+                    return { stylejson: body.data.style, crs: body.data.crs };
+                return c.body(
+                    body.error.issues[0]?.path[0] === 'crs'
+                        ? 'invalid crs'
+                        : 'invalid stylejson',
+                    400,
+                );
             }),
     );
 }

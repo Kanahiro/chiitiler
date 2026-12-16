@@ -137,6 +137,26 @@ describe('initServer', () => {
             const res3 = await jsonPost(path, '{"style":null}');
             expect(res3.status).toBe(400);
             expect(await res3.text()).toBe('invalid stylejson');
+
+            const style = '{"version":8,"sources":{},"layers":[]}';
+            for (const crs of [
+                '5',
+                'null',
+                '{}',
+                '{"projjson":"EPSG:3857"}',
+                '{"projjson":{},"tileMatrixSet":null}',
+            ]) {
+                const res = await jsonPost(
+                    path,
+                    `{"style":${style},"crs":${crs}}`,
+                );
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe('invalid crs');
+            }
+
+            // an invalid style is reported before an invalid crs
+            const res4 = await jsonPost(path, '{"style":1,"crs":5}');
+            expect(await res4.text()).toBe('invalid stylejson');
         }
     });
 

@@ -59,7 +59,8 @@
         "tsx": "^4.23.15",
         "typedoc": "^0.28.20",
         "typescript": "^6.0.3",
-        "vitest": "^5.1.2"
+        "vitest": "^5.1.2",
+        "zod": "^4.6.7"
     },
     "dependencies": {
         "@ml2drender/node": "^0.7.3",
