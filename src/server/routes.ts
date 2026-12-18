@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { Chiitiler } from '../render/index.js';
 import * as crs from './controllers/crs.js';
 import { clip, tile, view } from './controllers/image.js';
+import { wms } from './controllers/wms.js';
 import { type Env, factory, type RouteOptions } from './factory.js';
 
 function routes(options: RouteOptions) {
@@ -26,6 +27,7 @@ function routes(options: RouteOptions) {
             .post('/:file{clip(?:@\\d+x)?\\.[^/]*}', clip.post)
             .get('/view/:zoom/:lat/:lon/:bearing/:dimensions_ext', view.get)
             .post('/view/:zoom/:lat/:lon/:bearing/:dimensions_ext', view.post)
+            .get('/wms', wms)
     );
 }
 

@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, it, expect, vi } from 'vitest';
 import sizeOf from 'image-size';
+import { Transformer } from '@napi-rs/image';
 
 import { initServer } from './index.js';
 import * as cache from '../cache/index.js';
@@ -641,6 +642,167 @@ describe('load', () => {
             expect((await post(0)).status).toBe(200);
         } finally {
             upstream.close();
+        }
+    });
+
+    it('wms', async () => {
+        const catalog: Record<string, Crs> = Object.fromEntries(
+            ['EPSG-4326', 'EPSG-6677'].map((id) => [
+                id,
+                JSON.parse(readFileSync(`crs/${id}.json`, 'utf8')),
+            ]),
+        );
+        const { app } = initServer({
+            port: 8989,
+            cache: cache.noneCache(),
+            debug: false,
+            crs: {
+                ids: Object.keys(catalog),
+                get: async (id) =>
+                    Object.hasOwn(catalog, id) ? catalog[id] : undefined,
+            },
+        });
+        // red over Tokyo (lon 139.7–139.8, lat 35.65–35.75) on white
+        const style = {
+            version: 8,
+            sources: {
+                a: {
+                    type: 'geojson',
+                    data: {
+                        type: 'Polygon',
+                        coordinates: [
+                            [
+                                [139.7, 35.65],
+                                [139.8, 35.65],
+                                [139.8, 35.75],
+                                [139.7, 35.75],
+                                [139.7, 35.65],
+                            ],
+                        ],
+                    },
+                },
+            },
+            layers: [
+                {
+                    id: 'bg',
+                    type: 'background',
+                    paint: { 'background-color': '#ffffff' },
+                },
+                {
+                    id: 'a',
+                    type: 'fill',
+                    source: 'a',
+                    paint: { 'fill-color': '#ff0000' },
+                },
+            ],
+        };
+        const dir = mkdtempSync(join(tmpdir(), 'chiitiler-'));
+        try {
+            writeFileSync(join(dir, 'style.json'), JSON.stringify(style));
+            const base = `/wms?url=file://${dir}/style.json&SERVICE=WMS`;
+            const map = (q: string) =>
+                app.request(`${base}&REQUEST=GetMap&LAYERS=map&${q}`);
+            /** [width, height, RGB of the center pixel] */
+            const look = async (res: Response) => {
+                const buf = new Uint8Array(await res.arrayBuffer());
+                const { width = 0, height = 0 } = sizeOf(buf);
+                const px = new Transformer(Buffer.from(buf)).rawPixelsSync();
+                const i = (Math.floor(height / 2) * width + width / 2) * 4;
+                return [width, height, [...px.subarray(i, i + 3)]];
+            };
+            const red = [255, 0, 0];
+            const white = [255, 255, 255];
+            const R = 6378137;
+            const mx = (lon: number) => (lon * Math.PI * R) / 180;
+            const my = (lat: number) =>
+                R * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+            for (const [q, expected] of [
+                // 1.3.0 EPSG:4326 is lat/lon
+                [
+                    'VERSION=1.3.0&CRS=EPSG:4326&BBOX=35.68,139.73,35.72,139.77&WIDTH=64&HEIGHT=64&FORMAT=image/png',
+                    [64, 64, red],
+                ],
+                // …lon/lat is outside Tokyo
+                [
+                    'VERSION=1.3.0&CRS=EPSG:4326&BBOX=35.68,35.68,35.72,35.72&WIDTH=64&HEIGHT=64&FORMAT=image/png',
+                    [64, 64, white],
+                ],
+                // 1.1.1 is always x/y
+                [
+                    'VERSION=1.1.1&SRS=EPSG:4326&BBOX=139.73,35.68,139.77,35.72&WIDTH=64&HEIGHT=64&FORMAT=image/png',
+                    [64, 64, red],
+                ],
+                [
+                    'VERSION=1.3.0&CRS=CRS:84&BBOX=139.73,35.68,139.77,35.72&WIDTH=64&HEIGHT=64&FORMAT=image/png',
+                    [64, 64, red],
+                ],
+                [
+                    `version=1.3.0&crs=EPSG:3857&bbox=${mx(139.73)},${my(35.68)},${mx(139.77)},${my(35.72)}&width=64&height=64&format=image/png`,
+                    [64, 64, red],
+                ],
+                // JGD2011 zone IX (origin 36N 139°50'E) is northing/easting: ~(-33300, -7500) is in Tokyo
+                [
+                    'VERSION=1.3.0&CRS=EPSG:6677&BBOX=-34300,-8500,-32300,-6500&WIDTH=64&HEIGHT=64&FORMAT=image/png',
+                    [64, 64, red],
+                ],
+                // stretched to the size asked for
+                [
+                    'VERSION=1.3.0&CRS=CRS:84&BBOX=139.73,35.68,139.77,35.72&WIDTH=100&HEIGHT=30&FORMAT=image/png',
+                    [100, 30, red],
+                ],
+            ] as const) {
+                const res = await map(q);
+                expect(res.status, q).toBe(200);
+                expect(await look(res), q).toEqual(expected);
+            }
+
+            const webp = await map(
+                'CRS=CRS:84&BBOX=0,0,1,1&WIDTH=8&HEIGHT=8&FORMAT=image/webp',
+            );
+            expect(webp.headers.get('Content-Type')).toBe('image/webp');
+
+            for (const [q, message] of [
+                [
+                    'CRS=EPSG:9999&BBOX=0,0,1,1&WIDTH=8&HEIGHT=8&FORMAT=image/png',
+                    'unsupported crs',
+                ],
+                [
+                    'CRS=CRS:84&BBOX=0,0,1&WIDTH=8&HEIGHT=8&FORMAT=image/png',
+                    'invalid bbox',
+                ],
+                [
+                    'CRS=CRS:84&BBOX=1,0,0,1&WIDTH=8&HEIGHT=8&FORMAT=image/png',
+                    'invalid bbox',
+                ],
+                [
+                    'CRS=CRS:84&BBOX=0,0,1,1&WIDTH=8&HEIGHT=5000&FORMAT=image/png',
+                    'invalid width or height',
+                ],
+                [
+                    'CRS=CRS:84&BBOX=0,0,1,1&WIDTH=8&HEIGHT=8&FORMAT=image/gif',
+                    'invalid format',
+                ],
+            ]) {
+                const res = await map(q);
+                expect(res.status, q).toBe(400);
+                expect(await res.text(), q).toBe(message);
+            }
+            expect((await app.request(`${base}&REQUEST=Foo`)).status).toBe(400);
+            expect((await app.request('/wms?REQUEST=GetMap')).status).toBe(400);
+
+            const caps = await app.request(`${base}&REQUEST=GetCapabilities`);
+            expect(caps.headers.get('Content-Type')).toContain('text/xml');
+            const text = await caps.text();
+            for (const s of [
+                '<CRS>EPSG:3857</CRS>',
+                '<CRS>CRS:84</CRS>',
+                '<CRS>EPSG:6677</CRS>',
+                '<Name>map</Name>',
+                `/wms?url=${encodeURIComponent(`file://${dir}/style.json`)}&amp;`,
+            ])
+                expect(text).toContain(s);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
         }
     });
 });

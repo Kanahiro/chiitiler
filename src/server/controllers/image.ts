@@ -96,7 +96,7 @@ type Render<P, Q> = (
     chiitiler: Chiitiler,
     input: RenderInput<P, Q>,
     crs: Crs | undefined,
-) => Promise<RenderedImage>;
+) => Promise<Pick<RenderedImage, 'data' | 'width' | 'height'>>;
 
 /**
  * Renders `input` with `render` as an image, in the CRS of the body, or else of `?crs=<id>`, if any;
@@ -310,4 +310,4 @@ const view = imageController(
             : chiitiler.renderView({ ...param, stylejson }),
 );
 
-export { clip, tile, view };
+export { clip, respondImage, tile, view };
