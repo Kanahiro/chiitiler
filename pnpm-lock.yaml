@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@ml2drender/node':
-        specifier: ^0.7.3
-        version: 0.7.3(@maplibre/maplibre-gl-style-spec@26.11.0)
+        specifier: ^1.0.0
+        version: 1.0.0(@maplibre/maplibre-gl-style-spec@26.11.0)
       '@napi-rs/image':
         specifier: ^1.16.1
         version: 1.16.1
@@ -638,35 +638,35 @@ packages:
   '@minimistjs/subarg@1.0.0':
     resolution: {integrity: sha512-Q/ONBiM2zNeYUy0mVSO44mWWKYM3UHuEK43PKIOzJCbvUnPoMH1K+gk3cf1kgnCVJFlWmddahQQCmrmBGlk9jQ==}
 
-  '@ml2drender/node-darwin-arm64@0.7.3':
-    resolution: {integrity: sha512-RcHveQN7i0aaDhSybExvEOmhqmtmftUPrxLzGIZKpqEhSUtsMKw1IbKg1fBZC2E35hK6y+ASQ0Wc9wK4deQffw==}
+  '@ml2drender/node-darwin-arm64@1.0.0':
+    resolution: {integrity: sha512-8uSUmSEI2AZU/ZG18Os3575eh0NSpZIhNZeWOJeiZcAJ3LHf6G/qcuTYv7s+k0k2qqXSB5/qK4oiZkXSsvR8aQ==}
     cpu: [arm64]
     os: [darwin]
 
-  '@ml2drender/node-darwin-x64@0.7.3':
-    resolution: {integrity: sha512-jA3crlNhZ96lxfXpVZpzVWnUSXbQEZTyK6CfREYofMhfmVeId/9on1El+N6leTuZNQEY33hiynQypTAgRGNFaQ==}
+  '@ml2drender/node-darwin-x64@1.0.0':
+    resolution: {integrity: sha512-OoAf73CwLUIbV2MEMYITLChGwp8t8Xcbo6njXKC0iRcMUCt9bWivm2cXfNyQvm9yeitqXFetT1JwrMQ22lSmow==}
     cpu: [x64]
     os: [darwin]
 
-  '@ml2drender/node-linux-arm64-gnu@0.7.3':
-    resolution: {integrity: sha512-djq//kSqDOqMEj3J1hdq2UXJXUJHLIVtQq06GtESgfQ3BitCQ+KLOmbfno+1PCChT70ID7HGSzIgmq0qAy21rQ==}
+  '@ml2drender/node-linux-arm64-gnu@1.0.0':
+    resolution: {integrity: sha512-KZYgEhW8YqxfThucfT5eBMhwa60zTSamsRBoPIg+IjH2OtSdCPOYJH6cM4Y4gqpsKRBd9LBSPtecpGVnVCrmPw==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@ml2drender/node-linux-x64-gnu@0.7.3':
-    resolution: {integrity: sha512-Cbq+NrR7NenceSB/mSd2IsyHIXIMl+xX0gmNPmNy0yI/wiSkN9pnlt3QuGdI2k/zlUu2QRp/QF0g4RrWq4dQYA==}
+  '@ml2drender/node-linux-x64-gnu@1.0.0':
+    resolution: {integrity: sha512-d0xlxfnnsbBvvSsyibtSXLuYWGmVe+AFIO3UFd5yq/i9ODFhH4Cm/XqDwk4k5RFpje3ml1TFvhIoa9DCwiLSPw==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@ml2drender/node-win32-x64@0.7.3':
-    resolution: {integrity: sha512-kjO6kdwpFYugXlqGjYEknozmOVbinlrinyBZAfQgrz/FiFpympfGynXnVFnkk3r8Bz9FBPks8oH8km2vdSxhlg==}
+  '@ml2drender/node-win32-x64@1.0.0':
+    resolution: {integrity: sha512-O7/pIm5LHat5VoO0xLqeRF5ikrbnYYaAZFsgcXjrodgELBW4f+BjiPW1Nl1DDIYmUO0jb+HdIPiDC+LQrOeuEg==}
     cpu: [x64]
     os: [win32]
 
-  '@ml2drender/node@0.7.3':
-    resolution: {integrity: sha512-2q1JsuMEgi2MEwTbbtOaa1kPhQIFc/tzw6VOepnBeqVv65QnWrcUyN4RJneEnbI3NoJ78vNgoQvlp4x8Nk7Sig==}
+  '@ml2drender/node@1.0.0':
+    resolution: {integrity: sha512-uj2X1vkH/horHix4LddBaZqCHmcjdmFH4sQCx3nWiZgXnor8Kha8Dg3M5EegYTqanCV//08LXKS4QWNXrP/l7g==}
     engines: {node: ^22.23.4 || ^24.22.1 || >=26.12.1}
     peerDependencies:
       '@maplibre/maplibre-gl-style-spec': ^26.4.4
@@ -2128,30 +2128,30 @@ snapshots:
     dependencies:
       minimist: 1.2.8
 
-  '@ml2drender/node-darwin-arm64@0.7.3':
+  '@ml2drender/node-darwin-arm64@1.0.0':
     optional: true
 
-  '@ml2drender/node-darwin-x64@0.7.3':
+  '@ml2drender/node-darwin-x64@1.0.0':
     optional: true
 
-  '@ml2drender/node-linux-arm64-gnu@0.7.3':
+  '@ml2drender/node-linux-arm64-gnu@1.0.0':
     optional: true
 
-  '@ml2drender/node-linux-x64-gnu@0.7.3':
+  '@ml2drender/node-linux-x64-gnu@1.0.0':
     optional: true
 
-  '@ml2drender/node-win32-x64@0.7.3':
+  '@ml2drender/node-win32-x64@1.0.0':
     optional: true
 
-  '@ml2drender/node@0.7.3(@maplibre/maplibre-gl-style-spec@26.11.0)':
+  '@ml2drender/node@1.0.0(@maplibre/maplibre-gl-style-spec@26.11.0)':
     dependencies:
       '@maplibre/maplibre-gl-style-spec': 26.11.0
     optionalDependencies:
-      '@ml2drender/node-darwin-arm64': 0.7.3
-      '@ml2drender/node-darwin-x64': 0.7.3
-      '@ml2drender/node-linux-arm64-gnu': 0.7.3
-      '@ml2drender/node-linux-x64-gnu': 0.7.3
-      '@ml2drender/node-win32-x64': 0.7.3
+      '@ml2drender/node-darwin-arm64': 1.0.0
+      '@ml2drender/node-darwin-x64': 1.0.0
+      '@ml2drender/node-linux-arm64-gnu': 1.0.0
+      '@ml2drender/node-linux-x64-gnu': 1.0.0
+      '@ml2drender/node-win32-x64': 1.0.0
 
   '@napi-rs/image-android-arm64@1.16.1':
     optional: true

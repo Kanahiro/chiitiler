@@ -5,98 +5,19 @@ import type {
     StyleSpecification,
 } from '@maplibre/maplibre-gl-style-spec';
 
+import { createRequire } from 'node:module';
+import process from 'node:process';
 import {
-    encodeJpeg,
-    encodePng,
-    encodeWebp,
+    type Crs,
+    type LngLatBox,
+    MapRenderer as NativeMapRenderer,
     type ProjectedRenderer,
-    Renderer,
-    type View as NativeView,
+    type RenderedImage as NativeImage,
+    type Tile,
+    type View,
 } from '@ml2drender/node';
 
-/**
- * A CRS, with a tile grid for it. Chiitiler's own type (ml2drender's is 0.x and may change): the
- * renderer's is checked against it where it is passed.
- */
-export interface Crs {
-    /**
-     * PROJJSON of a geographic or projected CRS (or of a bound or compound CRS of one). Most
-     * projection methods are supported (see `@ml2drender/node`), without datum shifts.
-     */
-    projjson: object;
-    /**
-     * The CRS's tile grid, which a CRS does not have by itself. Required to render tiles and
-     * views (whose zoom is the grid's); a box renders without it.
-     */
-    tileMatrixSet?: QuadTileMatrixSet | OgcTileMatrixSet;
-}
-
-/**
- * MapLibre GL JS's grid (`addProjection`): tile 0/0/0 is the square of side `extentAtZoom0` whose
- * top-left corner is `origin`, and each zoom splits every tile in four; x grows east, y south.
- */
-export interface QuadTileMatrixSet {
-    /** CRS coordinates of the top-left corner of tile 0/0/0: [min x, max y]. */
-    origin: [number, number];
-    /** Width (= height) of tile 0/0/0 in CRS units. */
-    extentAtZoom0: number;
-}
-
-/** An OGC 2D TileMatrixSet (2.0, JSON); members not listed here are not read. */
-export interface OgcTileMatrixSet {
-    /** The CRS's axes in order; when the first is Lat, Lon, N or E, it orders each `pointOfOrigin`. */
-    orderedAxes?: string[];
-    /** The zoom levels, from the coarsest (`z` is the index). */
-    tileMatrices: {
-        /** CRS units per pixel. */
-        cellSize: number;
-        /** The corner rows and columns count from, in the CRS's axis order. */
-        pointOfOrigin: [number, number];
-        cornerOfOrigin?: 'topLeft' | 'bottomLeft';
-        tileWidth: number;
-        tileHeight: number;
-        matrixWidth: number;
-        matrixHeight: number;
-    }[];
-}
-
-/** A Web Mercator camera. */
-export interface View {
-    center: [lng: number, lat: number];
-    zoom: number;
-    bearing?: number;
-    width: number;
-    height: number;
-    pixelRatio?: number;
-    /** Non-negative integer CSS pixels of extra coverage, cropped from the output. Default: 0. */
-    margin?: number;
-}
-
-/** An XYZ tile of the Web Mercator grid (`tileSize` CSS pixels square). */
-export interface Tile {
-    z: number;
-    x: number;
-    y: number;
-    /** CSS pixels. Default: 256. */
-    tileSize?: number;
-    pixelRatio?: number;
-    /** Non-negative integer CSS pixels of extra coverage, cropped from the output. Default: 0. */
-    margin?: number;
-}
-
-/**
- * A longitude/latitude box in Web Mercator. The image has the box's aspect ratio, `size` on its long side
- * (the short side rounded up), at the zoom that fits the box into it.
- */
-export interface LngLatBox {
-    /** Degrees; `west > east` crosses the antimeridian. Latitudes are clamped to Web Mercator's ±85.0511°. */
-    bbox: [west: number, south: number, east: number, north: number];
-    /** Positive integer CSS pixels of the image's long side. */
-    size: number;
-    pixelRatio?: number;
-    /** Non-negative integer CSS pixels of extra coverage, cropped from the output. Default: 0. */
-    margin?: number;
-}
+export type { Crs, LngLatBox, Tile, View };
 
 export interface RenderedImage {
     width: number;
@@ -141,14 +62,14 @@ export interface InitOptions {
     transformFillExtrusion?: (layer: FillExtrusionLayer) => StyleLayer;
 }
 
-/** A renderer shared by overlapping renders (they take turns on it); dropped once retired and idle. */
+type NativeOptions = Parameters<typeof NativeMapRenderer.init>[1];
+
+/** A renderer shared by overlapping renders (they take turns on it). */
 interface Core {
-    renderer: Renderer;
-    createdAt: number;
+    renderer: Promise<NativeMapRenderer>;
     active: number;
 }
 
-const DEFAULT_TTL_MS = 5 * 60 * 1000;
 const SUPPORTED_LAYERS = new Set<string>([
     'background',
     'fill',
@@ -160,72 +81,6 @@ const SUPPORTED_LAYERS = new Set<string>([
     'color-relief',
     'heatmap',
 ] satisfies StyleLayer['type'][]);
-
-function nativeView(view: View): NativeView {
-    const [lng, lat] = view.center;
-    const bearing = view.bearing ?? 0;
-    for (const [name, value] of Object.entries({
-        lng,
-        lat,
-        zoom: view.zoom,
-        bearing,
-    })) {
-        if (!Number.isFinite(value))
-            throw new RangeError(`${name} must be finite`);
-    }
-    const { width, height, pixelRatio = 1, margin = 0 } = view;
-    for (const [name, value] of [
-        ['width', width],
-        ['height', height],
-    ] as const) {
-        if (!Number.isInteger(value) || value < 1 || value > 0xffffffff)
-            throw new RangeError(`${name} must be a positive uint32 integer`);
-    }
-    if (!Number.isFinite(pixelRatio) || pixelRatio <= 0)
-        throw new RangeError('pixelRatio must be finite and positive');
-    if (!Number.isInteger(margin) || margin < 0 || margin > 0xffffffff)
-        throw new RangeError('margin must be a uint32 integer');
-    return {
-        lng,
-        lat,
-        zoom: view.zoom,
-        bearing,
-        width,
-        height,
-        pixelRatio,
-        margin,
-    };
-}
-
-function tileView({ z, x, y, tileSize = 256, pixelRatio, margin }: Tile): View {
-    const n = 2 ** z;
-    if (!Number.isInteger(z) || z < 0 || z > 30)
-        throw new RangeError('z must be an integer in 0..=30');
-    if (
-        !Number.isInteger(x) ||
-        !Number.isInteger(y) ||
-        x < 0 ||
-        y < 0 ||
-        x >= n ||
-        y >= n
-    )
-        throw new RangeError('x and y must be integers in 0..2^z');
-    if (!Number.isInteger(tileSize) || tileSize < 1)
-        throw new RangeError('tileSize must be a positive integer');
-    return {
-        center: [
-            ((x + 0.5) / n) * 360 - 180,
-            (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) * 180) /
-                Math.PI,
-        ],
-        // MapLibre's zoom puts the world in 512 CSS pixels at zoom 0.
-        zoom: z + Math.log2(tileSize / 512),
-        width: tileSize,
-        height: tileSize,
-        pixelRatio,
-        margin,
-    };
-}
 
 const MAX_LAT = 85.0511287798066;
 
@@ -330,51 +185,45 @@ function prepareStyle(
 
 /** Render a MapLibre Style as a static 2D RGBA image with the Node-API renderer. */
 export class MapRenderer {
-    /** Renderers in use, at most `concurrency` (none kept with a TTL of 0). */
+    /** Renderers in use, at most `concurrency`. */
     private cores: Core[] = [];
 
     private constructor(
         private readonly style: StyleSpecification,
-        private readonly loadResource: InitOptions['loadResource'],
-        private readonly ttlMs: number,
+        private readonly options: NativeOptions,
         private readonly concurrency: number,
     ) {}
 
     /** Snapshot a style object. Resource URLs are passed to `loadResource` as written. */
     static async init(
         style: StyleSpecification,
-        options: InitOptions,
+        { concurrency = 1, transformFillExtrusion, ...rest }: InitOptions,
     ): Promise<MapRenderer> {
-        const ttlMs = options.cache?.ttlMs ?? DEFAULT_TTL_MS;
-        if (ttlMs !== Infinity && !(Number.isFinite(ttlMs) && ttlMs >= 0))
-            throw new RangeError(
-                'cache.ttlMs must be a finite, non-negative number',
-            );
-        const concurrency = options.concurrency ?? 1;
+        // Loaders return ArrayBuffer-backed bytes; chiitiler's protocols are only typed Uint8Array.
+        const options = rest as NativeOptions;
         if (!Number.isInteger(concurrency) || concurrency < 1)
             throw new RangeError('concurrency must be a positive integer');
-        return new MapRenderer(
-            prepareStyle(style, options.transformFillExtrusion),
-            options.loadResource,
-            ttlMs,
-            concurrency,
-        );
+        const prepared = prepareStyle(style, transformFillExtrusion);
+        // The first renderer checks the options (cache.ttlMs) up front.
+        const first = await NativeMapRenderer.init(prepared, options);
+        const renderer = new MapRenderer(prepared, options, concurrency);
+        renderer.cores.push({ renderer: Promise.resolve(first), active: 0 });
+        return renderer;
     }
 
     /** Fetch required resources and return a new RGBA image of a Web Mercator camera. */
-    async renderView(view: View): Promise<RenderedImage> {
-        const args = nativeView(view);
-        const data = await this.draw((r) => r.renderView(args));
-        return image(data, Math.round(args.width * args.pixelRatio));
+    renderView(view: View): Promise<RenderedImage> {
+        return this.draw((r) => r.renderView(view));
     }
 
-    /** `renderView` of an XYZ tile of the Web Mercator grid. */
-    async renderTile(tile: Tile): Promise<RenderedImage> {
-        return this.renderView(tileView(tile));
+    /** `renderView` of an XYZ tile of the Web Mercator grid, labels placed so that tiles join. */
+    renderTile(tile: Tile): Promise<RenderedImage> {
+        return this.draw((r) => r.renderTile(tile));
     }
 
     /** `renderView` of a longitude/latitude box, `box.size` CSS pixels on the long side. */
-    async render(box: LngLatBox): Promise<RenderedImage> {
+    render(box: LngLatBox): Promise<RenderedImage> {
+        // Not the addon's `render`, which rounds the short side to nearest.
         return this.renderView(fitLngLat(box));
     }
 
@@ -382,97 +231,59 @@ export class MapRenderer {
      * Render in `crs`: a box in CRS units (easting first, y up), a tile of its grid, or a camera
      * (center in degrees, zoom of its grid). Invalid CRSs, grids and tiles reject with a `RangeError`.
      */
-    async renderProjected(
+    renderProjected(
         crs: Crs,
         target: { tile: Tile } | { box: LngLatBox } | { view: View },
     ): Promise<RenderedImage> {
-        let render: (r: ProjectedRenderer) => Promise<Uint8Array>;
-        /** Device pixels across, from the RGBA pixel count. */
-        let width: (pixels: number) => number;
-        if ('tile' in target) {
-            const { tileSize = 256, pixelRatio = 1, margin = 0 } = target.tile;
-            const tile = { ...target.tile, tileSize, pixelRatio, margin };
-            render = (r) => r.renderTile(tile);
-            width = () => Math.round(tileSize * pixelRatio);
-        } else if ('box' in target) {
-            const { bbox, size, pixelRatio = 1, margin = 0 } = target.box;
-            const [minX, minY, maxX, maxY] = bbox;
-            const long = Math.round(size * pixelRatio);
-            render = (r) => r.render({ bbox, size, pixelRatio, margin });
-            // `size` is the long side; the other follows the box's aspect ratio
-            width = (pixels) =>
-                maxX - minX >= maxY - minY ? long : pixels / long;
-        } else {
-            const args = nativeView(target.view);
-            render = (r) => r.renderView(args);
-            width = () => Math.round(args.width * args.pixelRatio);
-        }
-        const data = await this.draw((r) => drawProjected(r, crs, render));
-        return image(data, width(data.length / 4));
+        return this.draw((r) =>
+            drawProjected(r, crs, (p) =>
+                'tile' in target
+                    ? p.renderTile(target.tile)
+                    : 'box' in target
+                      ? p.render(target.box)
+                      : p.renderView(target.view),
+            ),
+        );
     }
 
-    /** Draw with a renderer; one whose render failed is not reused. */
     private async draw(
-        render: (renderer: Renderer) => Promise<Uint8Array>,
-    ): Promise<Bytes> {
+        render: (renderer: NativeMapRenderer) => Promise<NativeImage>,
+    ): Promise<RenderedImage> {
         const core = this.acquire();
         try {
-            return (await render(core.renderer)) as Bytes;
-        } catch (error) {
-            // A failed render may leave the renderer inconsistent: later renders use a new one.
-            this.retire(core);
-            throw error;
+            const { data, width } = await render(await core.renderer);
+            return image(
+                new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+                width,
+            );
         } finally {
             core.active--;
         }
     }
 
-    /**
-     * The least busy renderer, a new one while all are busy and fewer than `concurrency` exist.
-     * Renderers older than the cache TTL are replaced. With a TTL of 0, each render gets its own.
-     */
+    /** The least busy renderer, a new one while all are busy and fewer than `concurrency` exist. */
     private acquire(): Core {
-        const now = performance.now();
-        for (const core of this.cores) {
-            if (now - core.createdAt >= this.ttlMs) this.retire(core);
-        }
-        let core = this.cores.reduce<Core | undefined>(
-            (best, c) =>
-                best === undefined || c.active < best.active ? c : best,
-            undefined,
+        let core = this.cores.reduce((best, c) =>
+            c.active < best.active ? c : best,
         );
-        if (
-            !core ||
-            (core.active > 0 && this.cores.length < this.concurrency)
-        ) {
+        if (core.active > 0 && this.cores.length < this.concurrency) {
             core = {
-                renderer: new Renderer(this.style, {
-                    loadResource: this.loadResource,
-                }),
-                createdAt: now,
+                renderer: NativeMapRenderer.init(this.style, this.options),
                 active: 0,
             };
-            if (this.ttlMs !== 0) this.cores.push(core);
+            this.cores.push(core);
         }
         core.active++;
         return core;
     }
-
-    /** Stop handing `core` to new renders; it is dropped once its renders end. */
-    private retire(core: Core) {
-        this.cores = this.cores.filter((c) => c !== core);
-    }
 }
-
-// The addon returns ArrayBuffer-backed bytes; its types only say Uint8Array.
-type Bytes = Uint8Array<ArrayBuffer>;
 
 /** `render` in `crs`; errors of its CRS, grid or tile ("unsupported: …" from the addon) as `RangeError`s. */
 async function drawProjected(
-    renderer: Renderer,
+    renderer: NativeMapRenderer,
     crs: Crs,
-    render: (r: ProjectedRenderer) => Promise<Uint8Array>,
-): Promise<Uint8Array> {
+    render: (r: ProjectedRenderer) => Promise<NativeImage>,
+): Promise<NativeImage> {
     try {
         return await render(renderer.projected(crs));
     } catch (error) {
@@ -484,6 +295,23 @@ async function drawProjected(
         throw error;
     }
 }
+
+// ponytail: the addon's encoders, which @ml2drender/node 1.0 does not export on their own (only
+// on rendered images): `encode` needs them for any RGBA. Import them once ml2drender exports them.
+const binding: {
+    encodePng(rgba: Uint8Array, width: number, height: number): Promise<Bytes>;
+    encodeWebp(rgba: Uint8Array, width: number, height: number): Promise<Bytes>;
+    encodeJpeg(
+        rgba: Uint8Array,
+        width: number,
+        height: number,
+        quality: number,
+    ): Promise<Bytes>;
+} = createRequire(createRequire(import.meta.url).resolve('@ml2drender/node'))(
+    `@ml2drender/node-${process.platform}-${process.arch}${process.platform === 'linux' ? '-gnu' : ''}`,
+);
+
+type Bytes = Uint8Array<ArrayBuffer>;
 
 type NapiImage = typeof import('@napi-rs/image');
 let napiImage: Promise<NapiImage | null> | undefined;
@@ -506,7 +334,7 @@ export function image(data: Bytes, width: number): RenderedImage {
         width,
         height,
         data,
-        toPng: () => encodePng(data, width, height) as Promise<Bytes>,
+        toPng: () => binding.encodePng(data, width, height),
         toWebp: async (quality) => {
             checkQuality(quality);
             const napi = quality < 100 ? await loadNapiImage() : null;
@@ -517,7 +345,7 @@ export function image(data: Bytes, width: number): RenderedImage {
                         'lossy WebP needs @napi-rs/image: install it. Encoding lossless WebP instead.',
                     );
                 }
-                return encodeWebp(data, width, height) as Promise<Bytes>;
+                return binding.encodeWebp(data, width, height);
             }
             const webp = await napi.Transformer.fromRgbaPixels(
                 data,
@@ -529,7 +357,7 @@ export function image(data: Bytes, width: number): RenderedImage {
         toJpeg: async (quality) => {
             checkQuality(quality);
             const q = Math.min(100, Math.max(1, Math.round(quality)));
-            return encodeJpeg(data, width, height, q) as Promise<Bytes>;
+            return binding.encodeJpeg(data, width, height, q);
         },
         toAvif: async (quality) => {
             checkQuality(quality);

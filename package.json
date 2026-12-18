@@ -63,7 +63,7 @@
         "zod": "^4.6.7"
     },
     "dependencies": {
-        "@ml2drender/node": "^0.7.3",
+        "@ml2drender/node": "^1.0.0",
         "@napi-rs/image": "^1.16.1",
         "lru-cache": "^11.5.4",
         "pmtiles": "^4.5.0"
