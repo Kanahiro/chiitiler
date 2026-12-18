@@ -52,12 +52,12 @@ Start it with `CHIITILER_DEBUG=true chiitiler` and visit `http://localhost:3000/
 
 ## Compared with tileserver-gl
 
-chiitiler 2.0.7 vs [tileserver-gl](https://github.com/maptiler/tileserver-gl) 5.8.0, both on Node.js 24.
+chiitiler 2.1.0 vs [tileserver-gl](https://github.com/maptiler/tileserver-gl) 5.8.0, both on Node.js 24.
 
 | Install footprint (`npm install`) | chiitiler | tileserver-gl |
 |---|---:|---:|
-| Packages | 16 | 536 |
-| `node_modules` size | 42 MB | 225 MB |
+| Packages | 15 | 535 |
+| `node_modules` size | 43 MB | 225 MB |
 | Install scripts (native builds) | none | 3 (`@maplibre/maplibre-gl-native`, `canvas`, `sqlite3`) |
 | Shared libraries the renderer links | `libc`, `libm` | ~50 (OpenGL, X11, ICU 74, libcurl, libpng, libjpeg, libwebp, …) |
 | Minimum glibc | 2.34 | 2.38 |
@@ -66,14 +66,14 @@ chiitiler 2.0.7 vs [tileserver-gl](https://github.com/maptiler/tileserver-gl) 5.
 
 | Throughput (req/s, 512px tiles) | chiitiler | tileserver-gl | |
 |---|---:|---:|---:|
-| PNG, 1 connection | 41.5 | 32.5 | ×1.3 |
-| PNG, 4 connections | 126.7 | 54.6 | ×2.3 |
-| PNG, 16 connections | 133.6 | 50.7 | ×2.6 |
-| WebP quality 90, 1 connection | 20.8 | 17.7 | ×1.2 |
+| PNG, 1 connection | 77.6 | 39.6 | ×2.0 |
+| PNG, 4 connections | 232.6 | 65.7 | ×3.5 |
+| PNG, 16 connections | 285.1 | 65.8 | ×4.3 |
+| WebP quality 90, 1 connection | 34.7 | 22.8 | ×1.5 |
 
 Same fixture as `pnpm test:benchmark` (Florence PMTiles, protomaps light style, every z12–z15 tile), both servers pinned to the same 3 CPU cores
 with default settings, except that encoders were matched for similar output size: tileserver-gl PNG `compressionLevel: 1`, chiitiler WebP `quality=90`.
-At 16 connections chiitiler used 2.9 cores and tileserver-gl 2.0. Median of 3 × 10 s runs on a shared cloud VM; treat a few % as noise.
+At 16 connections chiitiler used 2.8 cores and tileserver-gl 2.1. Median of 3 × 10 s runs on a shared cloud VM; treat a few % as noise.
 
 ## In Production
 
