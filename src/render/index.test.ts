@@ -197,6 +197,86 @@ describe('preset CRSs', () => {
     });
 });
 
+describe('upstream errors', () => {
+    const chiitiler = () =>
+        new Chiitiler({
+            cache: { get: async () => undefined, set: async () => {} },
+        });
+    const renderTile = (stylejson: StyleSpecification) =>
+        chiitiler().renderTile({
+            stylejson,
+            z: 5,
+            x: 28,
+            y: 12,
+            tileSize: 256,
+            margin: 0,
+        });
+
+    it("a glyph range's client error leaves its characters out", async () => {
+        const urls: string[] = [];
+        vi.stubGlobal('fetch', async (url: string) => {
+            urls.push(url);
+            return new Response(null, { status: 400 });
+        });
+        const image = await renderTile({
+            version: 8,
+            glyphs: 'https://glyphs.test/{fontstack}/{range}.pbf',
+            sources: {
+                p: {
+                    type: 'geojson',
+                    data: {
+                        type: 'Point',
+                        coordinates: [139.7, 35.7],
+                    },
+                },
+            },
+            layers: [
+                {
+                    id: 'p',
+                    type: 'symbol',
+                    source: 'p',
+                    layout: { 'text-field': '𠮷', 'text-font': ['Noto Sans'] },
+                },
+            ],
+        });
+        expect([...(await image.toPng()).slice(0, 4)]).toEqual(PNG);
+        expect(urls).toEqual([
+            'https://glyphs.test/Noto Sans/133888-134143.pbf',
+        ]);
+    });
+
+    it("a glyph range's 5xx and a tile's 400 fail the render", async () => {
+        vi.stubGlobal('fetch', async () => new Response(null, { status: 503 }));
+        await expect(
+            renderTile({
+                version: 8,
+                glyphs: 'https://glyphs.test/{fontstack}/{range}.pbf',
+                sources: {
+                    p: {
+                        type: 'geojson',
+                        data: { type: 'Point', coordinates: [139.7, 35.7] },
+                    },
+                },
+                layers: [
+                    {
+                        id: 'p',
+                        type: 'symbol',
+                        source: 'p',
+                        layout: {
+                            'text-field': '𠮷',
+                            'text-font': ['Noto Sans'],
+                        },
+                    },
+                ],
+            }),
+        ).rejects.toThrow('upstream error 503');
+        vi.stubGlobal('fetch', async () => new Response(null, { status: 400 }));
+        await expect(
+            renderTile(circles('https://tiles.test/{z}/{x}/{y}.pbf')),
+        ).rejects.toThrow('upstream error 400');
+    });
+});
+
 describe('cache writes', () => {
     it('a cache that rejects writes costs a warning, not the process', async () => {
         const body = await tile('5/28/12.pbf');

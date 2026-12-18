@@ -11,6 +11,7 @@ import {
 } from './ml2drender.js';
 import type { Cache } from '../cache/index.js';
 import { log } from '../log.js';
+import { UpstreamError } from '../source/http.js';
 import { getSource, type Protocols } from '../source/index.js';
 
 type SupportedFormat = 'png' | 'jpeg' | 'jpg' | 'webp' | 'avif';
@@ -343,6 +344,7 @@ class Chiitiler {
         const { style, key } = await this.loadStyle(stylejson);
         let renderer = this.renderers.get(key);
         if (renderer === undefined) {
+            const glyphs = glyphPattern(style.glyphs);
             renderer = MapRenderer.init(style, {
                 concurrency: this.concurrency,
                 // null = 404 (empty vector tile, missing raster); errors fail the render
@@ -351,6 +353,17 @@ class Chiitiler {
                     try {
                         buf = await getSource(url, this.cache, this.protocols);
                     } catch (error) {
+                        // A glyph server's client error is a range it does not have (tile.openstreetmap.jp
+                        // answers 400 above U+FFFF): its characters are not drawn. Timeouts, rate limits
+                        // and 5xx still fail the render, so no tile without labels gets cached.
+                        if (
+                            glyphs?.test(url) &&
+                            error instanceof UpstreamError &&
+                            error.status < 500 &&
+                            error.status !== 408 &&
+                            error.status !== 429
+                        )
+                            return null;
                         // A failed resource is the server's failure (500), whatever its class:
                         // RangeErrors and TypeErrors (undici's) must not read as bad requests.
                         if (
@@ -372,6 +385,15 @@ class Chiitiler {
         }
         return renderer;
     }
+}
+
+/** Matches the URLs of the glyph ranges of the style's `glyphs` template. */
+function glyphPattern(glyphs: string | undefined): RegExp | undefined {
+    if (glyphs === undefined) return undefined;
+    const escaped = glyphs.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(
+        `^${escaped.replace('\\{fontstack\\}', '.+').replace('\\{range\\}', '\\d+-\\d+')}$`,
+    );
 }
 
 export {
