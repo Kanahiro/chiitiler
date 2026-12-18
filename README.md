@@ -75,6 +75,15 @@ Same fixture as `pnpm test:benchmark` (Florence PMTiles, protomaps light style, 
 with default settings, except that encoders were matched for similar output size: tileserver-gl PNG `compressionLevel: 1`, chiitiler WebP `quality=90`.
 At 16 connections chiitiler used 2.8 cores and tileserver-gl 2.1. Median of 3 × 10 s runs on a shared cloud VM; treat a few % as noise.
 
+| Memory (RSS, MB) | chiitiler | tileserver-gl |
+|---|---:|---:|
+| Idle after startup | 89 | 156 (+ Xvfb 60) |
+| Peak under PNG load, 1 connection | 260 | 615 |
+| Peak under PNG load, 4 connections | 428 | 665 |
+| Peak under PNG load, 16 connections | 430 | 1,130 |
+
+Same setup, 20 s of load per row. Neither server gives the memory back once the load ends, so size limits for the peak.
+
 ## In Production
 
 - **[MIERUNE/tiles](https://github.com/MIERUNE/tiles)** — [live example](https://mierune.github.io/tiles/color.html#11.62/43.064/141.3375)
