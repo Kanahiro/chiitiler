@@ -116,7 +116,7 @@ CSS pixels, so a client keeps its `tileSize` (e.g. 512) and only changes the URL
 | `bbox` | — | `/clip` bounding box: `minLon,minLat,maxLon,maxLat` |
 | `size` | `1024` | `/clip` longest edge in pixels |
 
-For `POST`, send the style object as JSON body: `{ "style": { ... } }`.
+For `POST`, send the style object as JSON body with `Content-Type: application/json`: `{ "style": { ... } }`.
 
 **Custom projections**: register CRSs with `CHIITILER_CRS_DIR`, a directory of `<id>.json` files, and
 render in one with `?crs=<id>` (`GET` and `POST`, every endpoint).
