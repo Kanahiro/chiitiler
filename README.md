@@ -103,6 +103,7 @@ Same setup, 20 s of load per row. Neither server gives the memory back once the 
 | `GET` / `POST` | `/tiles/{z}/{x}/{y}[@{n}x].{ext}` | Slippy-map raster tile |
 | `GET` / `POST` | `/clip[@{n}x].{ext}` | Bounding-box cut-out |
 | `GET` / `POST` | `/view/{zoom}/{lat}/{lon}/{bearing}/{width}x{height}[@{n}x].{ext}` | Free-form view (2D: no pitch) |
+| `GET` | `/wms?url={style URL}&REQUEST=GetCapabilities\|GetMap&…` | OGC WMS 1.3.0 (see WMS) |
 | `GET` | `/crs`, `/crs/{id}` | Ids of the registered CRSs, and a CRS's `{ projjson, tileMatrixSet }` (see Custom projections) |
 | `GET` | `/debug`, `/editor` | Debug UI (requires `CHIITILER_DEBUG=true`) | — `/debug` switches between the registered CRSs
 
@@ -163,6 +164,14 @@ needs the middle of the grid on the map. To show the tiles with MapLibre GL JS, 
 `tileMatrixSet` from `GET /crs/{id}`, and a converter of its `projjson` (e.g. `proj4('EPSG:4326', projjson)`),
 as `/debug` does. Datum
 shifts are ignored (as by the renderer). Set `CHIITILER_CRS_DIR` to your own directory to replace them.
+
+**WMS**: `/wms?url=<style URL>` is a WMS 1.3.0 endpoint for QGIS, ArcGIS, OpenLayers and other WMS
+clients: give that URL, with the style URL encoded, as the service URL. It has one layer, `map`: the whole style.
+
+- `GetCapabilities` and `GetMap` (`BBOX`, `CRS`, `WIDTH`, `HEIGHT`, `FORMAT`; other parameters are ignored). Parameter names are case-insensitive.
+- CRSs: `EPSG:3857`, `CRS:84`, and each `EPSG-<code>` of `CHIITILER_CRS_DIR` as `EPSG:<code>`. `BBOX` takes the CRS's axis order, as WMS 1.3.0 does: latitude first for `EPSG:4326`, northing first for `EPSG:6669`–`EPSG:6687`.
+- `GetMap` of 1.1.1 (`SRS`, always x/y) works too; `GetCapabilities` is 1.3.0 only.
+- The image is `WIDTH` × `HEIGHT` even when that is not the box's aspect (stretched, nearest neighbor). Errors answer `400` as text, not as a `ServiceExceptionReport`.
 
 **Rendering limits** (ml2drender renders 2D only)
 
