@@ -19,6 +19,16 @@ const MAX_BODY_BYTES = 64 * 1024 * 1024;
 /** Statuses meaning the resource does not exist. */
 const MISSING = new Set([403, 404, 410]);
 
+/** An upstream answer that is neither the resource nor missing. */
+class UpstreamError extends Error {
+    constructor(
+        readonly status: number,
+        where: string,
+    ) {
+        super(`upstream error ${status} for ${where}`);
+    }
+}
+
 async function readBody(res: Response): Promise<Buffer> {
     const chunks: Uint8Array[] = [];
     let size = 0;
@@ -64,7 +74,7 @@ async function getHttpSource(
         await res.body?.cancel();
         // それ以外(5xx・429・401・408など)は一時的な障害や設定ミスでタイルの有無が不明。
         // 空タイルを返すとCDN等に欠損タイルがキャッシュされうるので、throwしてレンダリングを失敗させる
-        throw new Error(`upstream error ${res.status} for ${where}`);
+        throw new UpstreamError(res.status, where);
     }
     // 204/空ボディはキャッシュ汚染を避けるため書き込まずnullを返す
     if (res.status === 204) return null;
@@ -80,4 +90,4 @@ async function getHttpSource(
     return buf;
 }
 
-export { FETCH_TIMEOUT_MS, MAX_BODY_BYTES, getHttpSource };
+export { FETCH_TIMEOUT_MS, MAX_BODY_BYTES, UpstreamError, getHttpSource };
